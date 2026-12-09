@@ -79,7 +79,8 @@ export async function registerDice(dice3d) {
         type,
         system: sys.id,
         colorset: COLORSET,
-        labels: faces.map((f) => labelPath(sys.labels, special[f] ?? f)),
+        // No d4 cada face mostra três números pequenos: usa versões ampliadas.
+        labels: faces.map((f) => labelPath(type === "d4" && !special[f] ? `${sys.labels}/d4` : sys.labels, special[f] ?? f)),
       });
     }
   }
