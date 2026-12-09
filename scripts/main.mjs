@@ -5,7 +5,10 @@ import { prepareMaterial, injectShader, onSpawn } from "./shader.mjs";
 import { DiceAssignmentApp, applyKit, removeKit } from "./app.mjs";
 
 /** Pasta em que o módulo é servido (funciona qualquer que seja o nome da pasta). */
-const MODULE_ROOT = new URL("../", import.meta.url).pathname.replace(/^\//, "");
+const ROOT_URL = new URL("../", import.meta.url);
+const MODULE_ROOT = ROOT_URL.origin === window.location.origin
+  ? ROOT_URL.pathname.replace(/^\//, "")
+  : ROOT_URL.href;
 export const COLORSET = "drc-transparente";
 
 const labelPath = (folder, name) => `${MODULE_ROOT}assets/labels/${folder}/${name}.webp`;
@@ -27,7 +30,10 @@ async function loadDiceSystemClass() {
   return (await import(url)).DiceSystem;
 }
 
-Hooks.once("diceSoNiceReady", async (dice3d) => {
+Hooks.once("diceSoNiceReady", (dice3d) => registerDice(dice3d));
+
+/** Registra os conjuntos no Dice So Nice (exportado para testes sem reinstalar). */
+export async function registerDice(dice3d) {
   let DiceSystem;
   try { DiceSystem = await loadDiceSystemClass(); }
   catch (err) {
@@ -62,8 +68,8 @@ Hooks.once("diceSoNiceReady", async (dice3d) => {
         type,
         system: sys.id,
         colorset: COLORSET,
-        labels: faces.map((f) => labelPath(special[f] ? sys.labels : sys.labels, special[f] ?? f)),
+        labels: faces.map((f) => labelPath(sys.labels, special[f] ?? f)),
       });
     }
   }
-});
+}
