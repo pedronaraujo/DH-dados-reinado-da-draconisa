@@ -1,5 +1,5 @@
 // Críticos: o d12 de Esperança ataca o d12 de Medo (Olhar da Draconisa).
-//   Vidente das Estrelas  → cometa estelar que explode o Medo em estilhaços
+//   Vidente das Estrelas  → cometa estelar que desfaz o Medo em pó de estrelas brilhante
 //   Elixir de Seivarina   → jato de seiva que cobre o Medo com âmbar grosso, que endurece
 //   Surto de Mana         → raio elemental que derrete o Medo; o olho cai inteiro no chão
 //   Corte de Vento        → lâmina que corta o Medo ao meio
@@ -75,6 +75,21 @@ iris*=.88+.22*(1.-scl);vec3 c=iris*(1.-pupil*.95)*1.15;
 float fr=pow(1.-max(dot(normalize(vN),normalize(vV)),0.),2.);c+=vec3(.3,1.,.5)*fr*.5;
 float spk=pow(max(dot(reflect(-normalize(vec3(.4,.8,.6)),normalize(vN)),normalize(vV)),0.),60.);c+=vec3(1.)*spk*1.2;
 gl_FragColor=vec4(c,1.);}`;
+
+// Pó de estrelas: cada partícula é um quadradinho voltado para a câmera.
+const VS_DUST = `attribute vec3 aBase;attribute vec2 aCorner;attribute vec4 aSeed;uniform float k;uniform float R;uniform vec3 upW;
+varying vec2 vC;varying float vA;varying float vS;
+void main(){float e=max(0.,k-aSeed.w*.75);vec3 d=normalize(aSeed.xyz);
+vec3 sw=vec3(sin(e*2.+aSeed.w*30.),0.,cos(e*2.3+aSeed.x*20.))*R*.35*e;
+vec3 wp=aBase+d*R*(1.-exp(-e*1.6))*(1.2+1.6*fract(aSeed.w*7.))+upW*R*e*e*.18+sw;
+float life=step(0.,k-aSeed.w*.75)*(1.-smoothstep(1.6,3.2,e));
+float size=R*(.035+.05*fract(aSeed.w*13.))*life;
+vec4 mv=viewMatrix*vec4(wp,1.);mv.xy+=aCorner*size;gl_Position=projectionMatrix*mv;
+vC=aCorner;vA=life;vS=aSeed.w;}`;
+const FS_DUST = `uniform float t;varying vec2 vC;varying float vA;varying float vS;
+void main(){float r=length(vC);if(r>1.)discard;float core=smoothstep(1.,0.,r);core*=core;
+float tw=.55+.45*sin(t*(6.+vS*9.)+vS*80.);vec3 c=mix(vec3(.45,1.,.6),vec3(.8,.9,1.),fract(vS*17.));c=mix(c,vec3(1.),step(.85,fract(vS*31.)));
+gl_FragColor=vec4(c*core*vA*tw*1.8,1.);}`;
 
 /** Peças do three.js tiradas dos próprios dados do Dice So Nice. */
 function kitFrom(mesh) {
@@ -205,33 +220,50 @@ export function runCritical(fx, hope, fear) {
   }
 
   // --- efeito no dado de Medo ---------------------------------------------
-  let shards = null, flash = null, flashU = null, coat = null, coatU = null, eye = null, eyeU = null, half = null;
+  let dust = null, dustU = null, flash = null, flashU = null, coat = null, coatU = null, eye = null, eyeU = null, half = null;
   const upW = new K.Vec3(0, 1, 0);
 
   function startEffect() {
     if (fx === "vidente") {
-      fear.visible = false;
+      // Pó de estrelas sorteado na superfície do dado de Medo.
       const g = fear.geometry.index ? fear.geometry.toNonIndexed() : fear.geometry;
-      const pos = g.attributes.position.array, nor = g.attributes.normal?.array;
-      shards = [];
-      for (let i = 0; i < pos.length; i += 9) {
-        const c = new K.Vec3((pos[i] + pos[i + 3] + pos[i + 6]) / 3, (pos[i + 1] + pos[i + 4] + pos[i + 7]) / 3, (pos[i + 2] + pos[i + 5] + pos[i + 8]) / 3);
-        const p = new Float32Array(9);
-        for (let k = 0; k < 3; k++) { p[k * 3] = pos[i + k * 3] - c.x; p[k * 3 + 1] = pos[i + k * 3 + 1] - c.y; p[k * 3 + 2] = pos[i + k * 3 + 2] - c.z; }
-        const gg = new K.Geometry();
-        gg.setAttribute("position", attr(K, p, 3));
-        if (nor) gg.setAttribute("normal", attr(K, nor.slice(i, i + 9), 3));
-        if (g.attributes.uv) gg.setAttribute("uv", attr(K, g.attributes.uv.array.slice((i / 3) * 2, (i / 3) * 2 + 6), 2));
-        const m = add(new K.Mesh(gg, fearMat));
-        m.userData = { c, spin: [Math.random() - .5, Math.random() - .5, Math.random() - .5].map((v) => v * 14), sp: .9 + Math.random() * 1.4 };
-        shards.push(m);
+      const pos = g.attributes.position.array;
+      fear.updateMatrixWorld(true);
+      const mw = fear.matrixWorld, tri = pos.length / 9, N = 1600;
+      const base = new Float32Array(N * 12), corner = new Float32Array(N * 8), seed = new Float32Array(N * 16), p = new Float32Array(N * 12);
+      const idx = [];
+      const A = new K.Vec3(), B = new K.Vec3(), C = new K.Vec3();
+      for (let i = 0; i < N; i++) {
+        const t3 = Math.floor(Math.random() * tri) * 9;
+        A.set(pos[t3], pos[t3 + 1], pos[t3 + 2]).applyMatrix4(mw);
+        B.set(pos[t3 + 3], pos[t3 + 4], pos[t3 + 5]).applyMatrix4(mw);
+        C.set(pos[t3 + 6], pos[t3 + 7], pos[t3 + 8]).applyMatrix4(mw);
+        let r1 = Math.random(), r2 = Math.random(); if (r1 + r2 > 1) { r1 = 1 - r1; r2 = 1 - r2; }
+        const P = A.clone().add(B.clone().sub(A).multiplyScalar(r1)).add(C.clone().sub(A).multiplyScalar(r2));
+        const d = P.clone().sub(FP).normalize();
+        const w = Math.random();
+        [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([cx, cy], v) => {
+          const o = i * 4 + v;
+          base.set([P.x, P.y, P.z], o * 3); p.set([P.x, P.y, P.z], o * 3);
+          corner.set([cx, cy], o * 2);
+          seed.set([d.x, d.y, d.z, w], o * 4);
+        });
+        const q = i * 4; idx.push(q, q + 1, q + 2, q, q + 2, q + 3);
       }
-      fearMat.side = DOUBLE_SIDE;
+      const dg = new K.Geometry();
+      dg.setAttribute("position", attr(K, p, 3));
+      dg.setAttribute("aBase", attr(K, base, 3));
+      dg.setAttribute("aCorner", attr(K, corner, 2));
+      dg.setAttribute("aSeed", attr(K, seed, 4));
+      dg.setIndex(idx);
+      dustU = { k: u(0), R: u(R), upW: u(new K.Vec3(0, 1, 0)), t: u(0) };
+      dust = add(new K.Mesh(dg, shaderMat(K, VS_DUST, FS_DUST, dustU, { transparent: true, depthWrite: false, additive: true })));
+      dust.frustumCulled = false; dust.renderOrder = 23;
       flashU = { k: u(0) };
       flash = add(new K.Mesh(planeGeo(K), shaderMat(K, VS_UV, FS_FLASH, flashU, { transparent: true, depthWrite: false, depthTest: false, additive: true })));
       flash.quaternion.copy(camQ); flash.renderOrder = 22;
       flash.position.copy(FP).add(toCam.clone().multiplyScalar(R * 2));
-      flash.scale.setScalar(R * 10);
+      flash.scale.setScalar(R * 7);
     } else if (fx === "elixir") {
       coatU = { t: u(0), cov: u(0), hard: u(0), sc: u(1 / (R / fear.scale.x * 1.2)) };
       coat = add(new K.Mesh(fear.geometry, shaderMat(K, VS_LIT, FS_RESIN, coatU, { transparent: true, depthWrite: false, double: true })));
@@ -258,7 +290,7 @@ export function runCritical(fx, hope, fear) {
   let started = false, finished = false;
   const tick = () => {
     if (finished) return;
-    if (!fear.parent && !shards) return cleanup();          // os dados sumiram
+    if (!fear.parent) return cleanup();          // os dados sumiram
     const e = time() - t0;
     if (beamU) { beamU.t.value = time(); const pr = clamp01(e / travel); beamU.pr.value = pr; beamU.fade.value = 1 - clamp01((e - travel - .3) / 1.0) * (fx === "mana" ? .6 : 1); }
     if (headM) {
@@ -280,20 +312,12 @@ export function runCritical(fx, hope, fear) {
     if (!started && e >= travel) { started = true; startEffect(); }
     if (started) {
       const k = e - travel;
-      if (fx === "vidente" && shards) {
-        const ee = 1 - Math.exp(-k * 2.2);
-        const fq = fear.getWorldQuaternion(new K.Quat());
-        shards.forEach((m) => {
-          const d = m.userData.c.clone().normalize().applyQuaternion(fq);
-          const wp = m.userData.c.clone().applyQuaternion(fq).multiplyScalar(fear.scale.x);
-          m.position.copy(FP).add(wp).add(d.multiplyScalar(ee * R * 4.5 * m.userData.sp));
-          m.position.y -= k * k * R * .5;
-          m.quaternion.copy(fq);
-          m.rotateX(m.userData.spin[0] * ee * .3); m.rotateY(m.userData.spin[1] * ee * .3);
-          m.scale.setScalar(fear.scale.x * Math.max(0, 1 - Math.max(0, k - 1.6) / 1.4));
-        });
-        flashU.k.value = clamp01(k / 1.1);
-        if (k > 3.2) { shards.forEach((m) => (m.visible = false)); flash.visible = false; }
+      if (fx === "vidente" && dust) {
+        dustU.k.value = k; dustU.t.value = time();
+        crit().dissolve.value = Math.min(1.05, k / .75);
+        if (k > .8) fear.visible = false;
+        flashU.k.value = clamp01(k / 1.4) * .7;
+        if (k > 3.6) { dust.visible = false; flash.visible = false; }
       } else if (fx === "elixir" && coat) {
         coatU.t.value = time();
         coatU.cov.value = clamp01(k / 1.4);
@@ -334,7 +358,6 @@ export function runCritical(fx, hope, fear) {
         half.quaternion.copy(spin.clone().invert().multiply(fearQ0));
       }
     }
-    if (e > 30) cleanup();
   };
 
   function cleanup() {
@@ -347,7 +370,7 @@ export function runCritical(fx, hope, fear) {
     }
     if (fearMat?.userData?.drcCrit) {
       const c = fearMat.userData.drcCrit;
-      c.clip.value.set(0, 0, 0, 0); c.melt.value = 0; c.coat.value = 0; c.hard.value = 0; c.noEye.value = 0; c.labFade.value = 0;
+      c.clip.value.set(0, 0, 0, 0); c.melt.value = 0; c.coat.value = 0; c.hard.value = 0; c.noEye.value = 0; c.labFade.value = 0; c.dissolve.value = 0;
     }
     fear.visible = true;
   }

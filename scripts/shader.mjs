@@ -79,7 +79,7 @@ function fragPars(fx) {
   let s = `
 uniform float uDrcTime; uniform float uDrcSpawn; uniform float uDrcBoostT; uniform vec3 uDrcSparkle; uniform float uDrcLin;
 varying vec3 drcP; varying vec3 drcD; varying vec3 drcC; varying vec3 drcU; varying vec3 drcWorldUp;
-uniform vec4 uDrcClip; uniform float uDrcMelt; uniform float uDrcCoat; uniform float uDrcHard; uniform float uDrcNoEye; uniform float uDrcLabFade;
+uniform vec4 uDrcClip; uniform float uDrcMelt; uniform float uDrcCoat; uniform float uDrcHard; uniform float uDrcNoEye; uniform float uDrcLabFade; uniform float uDrcDissolve;
 float t; float amp; float boost; float melt; float coat; float hard; float noeye;
 `;
   let lib = GLSL.lib;
@@ -111,6 +111,8 @@ vec4 drcLab = vec4(0.0);
 const FRAG_END = `
 {
   if (uDrcClip.w != 0.0 && dot(drcP, uDrcClip.xyz) * uDrcClip.w < 0.0) discard;
+  float drcDn = 0.0;
+  if (uDrcDissolve > 0.0) { drcDn = n(drcP * 5.0) * 0.7 + n(drcP * 13.0) * 0.3; if (drcDn < uDrcDissolve) discard; }
   t = uDrcTime; melt = uDrcMelt; coat = uDrcCoat; hard = uDrcHard; noeye = uDrcNoEye;
   amp = max(0.0, 1.0 - (uDrcTime - uDrcSpawn) / 3.0) * 0.9 + 0.12;
   float drcBt = uDrcTime - uDrcBoostT;
@@ -122,6 +124,7 @@ const FRAG_END = `
   drcL += uDrcSparkle * stars(drcP, 60.0, 0.6, 8.0) * step(0.5, drcA) * 1.5;
   drcL *= 1.0 + boost * 0.5;
   gl_FragColor = vec4(mix(drcE.rgb, drcL, drcA), mix(drcE.a, 1.0, drcA));
+  if (uDrcDissolve > 0.0) gl_FragColor.rgb += vec3(0.75, 0.9, 1.0) * smoothstep(0.08, 0.0, drcDn - uDrcDissolve) * 2.5;
 }
 #include <dithering_fragment>
 `;
@@ -165,6 +168,7 @@ export function injectShader(shader, material) {
   ud.drcCrit ??= newCrit();
   U.uDrcClip = ud.drcCrit.clip; U.uDrcMelt = ud.drcCrit.melt; U.uDrcCoat = ud.drcCrit.coat;
   U.uDrcHard = ud.drcCrit.hard; U.uDrcNoEye = ud.drcCrit.noEye; U.uDrcLabFade = ud.drcCrit.labFade;
+  U.uDrcDissolve = ud.drcCrit.dissolve;
   U.uDrcSparkle = { value: V(...FX_STYLE[fx].sparkle) };
   U.uDrcLin = { value: material.map?.colorSpace === "srgb" ? 1 : 0 };
   if (fx === "vidente") {
@@ -188,7 +192,7 @@ export function injectShader(shader, material) {
 export function newCrit() {
   return {
     clip: { value: V4(0, 0, 0, 0) }, melt: { value: 0 }, coat: { value: 0 },
-    hard: { value: 0 }, noEye: { value: 0 }, labFade: { value: 0 },
+    hard: { value: 0 }, noEye: { value: 0 }, labFade: { value: 0 }, dissolve: { value: 0 },
   };
 }
 
