@@ -1,0 +1,20 @@
+.drc-dice-app .window-content { padding: 0; }
+.drc-dice-app .drc-body { padding: 0.75rem 1rem 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.drc-dice-app .drc-intro, .drc-dice-app .drc-note { margin: 0; font-size: 0.9em; opacity: 0.85; }
+.drc-dice-app .drc-kits { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.drc-dice-app .drc-kit { flex: 1 1 30%; border: 1px solid rgba(255,255,255,.25); color: #fff; font-weight: 600; text-shadow: 0 1px 2px #000; line-height: 1.2; padding: 0.45rem; }
+.drc-dice-app .drc-kit-vidente { background: linear-gradient(135deg, #0d1a55, #5a2a9a); }
+.drc-dice-app .drc-kit-elixir { background: linear-gradient(135deg, #6a3a0a, #e8a030); }
+.drc-dice-app .drc-kit-mana { background: linear-gradient(135deg, #0a2a8a, #d05a1a); }
+.drc-dice-app .drc-kit-vento { background: linear-gradient(135deg, #2a2f38, #8a0a14); }
+.drc-dice-app .drc-kit-draconisa { background: linear-gradient(135deg, #013a20, #0f8a50); color: #ffc24a; }
+.drc-dice-app .drc-users { width: 100%; border-collapse: collapse; margin: 0; }
+.drc-dice-app .drc-users th { text-align: left; font-size: 0.8em; text-transform: uppercase; opacity: 0.7; }
+.drc-dice-app .drc-users td { padding: 0.3rem 0.25rem; vertical-align: middle; }
+.drc-dice-app .drc-user { display: flex; align-items: center; gap: 0.5rem; }
+.drc-dice-app .drc-user img { width: 32px; height: 32px; border-radius: 50%; border: 2px solid; object-fit: cover; }
+.drc-dice-app .drc-user span { display: flex; flex-direction: column; }
+.drc-dice-app .drc-user small { opacity: 0.65; }
+.drc-dice-app tr:not(.online) .drc-user { opacity: 0.6; }
+.drc-dice-app select { width: 100%; }
+.drc-dice-app .drc-remove { width: 2rem; }

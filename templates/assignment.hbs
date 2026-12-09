@@ -1,0 +1,35 @@
+<section class="drc-body">
+  <p class="drc-intro">{{localize "DRC.app.intro"}}</p>
+  <div class="drc-kits">
+    {{#each kits}}
+    <button type="button" class="drc-kit drc-kit-{{id}}" data-action="preview" data-kit="{{id}}" data-tooltip="{{localize 'DRC.app.preview'}}">
+      <i class="fa-solid fa-dice"></i> {{label}}
+    </button>
+    {{/each}}
+  </div>
+  <table class="drc-users">
+    <thead><tr><th>{{localize "DRC.app.user"}}</th><th>{{localize "DRC.app.set"}}</th><th></th></tr></thead>
+    <tbody>
+      {{#each users}}
+      <tr class="{{#if active}}online{{/if}}">
+        <td class="drc-user">
+          <img src="{{avatar}}" alt="" style="border-color: {{color}}">
+          <span><strong>{{name}}</strong><small>{{role}}</small></span>
+        </td>
+        <td>
+          <select data-user="{{id}}">
+            <option value="">{{localize "DRC.app.none"}}</option>
+            {{#each options}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+          </select>
+        </td>
+        <td>
+          {{#if current}}
+          <button type="button" class="drc-remove" data-action="remove" data-user="{{id}}" data-tooltip="{{localize 'DRC.app.remove'}}"><i class="fa-solid fa-rotate-left"></i></button>
+          {{/if}}
+        </td>
+      </tr>
+      {{/each}}
+    </tbody>
+  </table>
+  <p class="drc-note">{{localize "DRC.app.note"}}</p>
+</section>
