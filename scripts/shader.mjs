@@ -96,6 +96,7 @@ uniform float CO[${c.edges.length}]; uniform float CPO[${c.pts.length}];
   }
   return s + lib + `
 vec4 drcFx(vec3 vP, vec3 vD, vec3 vC, vec3 vU, vec3 vN, vec3 vV) {
+${fx === "vidente" ? "" : "vec3 col = vec3(0.0);"}
 ${GLSL[fx]}
 }
 `;
