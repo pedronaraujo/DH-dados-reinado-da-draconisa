@@ -41,7 +41,8 @@
     },
     "sfx": {
       "glow": "Draconisa: set glow",
-      "critical": "Draconisa: critical strike"
+      "critical": "Draconisa: critical strike",
+      "shadow": "Draconisa: dragon shadow (d20)"
     }
   }
 }

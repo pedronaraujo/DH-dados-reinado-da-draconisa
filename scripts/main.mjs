@@ -4,6 +4,7 @@ import { MODULE_ID, SYSTEMS, KITS, FACES } from "./sets.mjs";
 import { prepareMaterial, injectShader, onSpawn, boostMesh } from "./shader.mjs";
 import { DiceAssignmentApp, applyKit, removeKit } from "./app.mjs";
 import { runCritical, clearCriticals } from "./crit.mjs";
+import { playDragonShadow } from "./shadow.mjs";
 
 /** Pasta em que o módulo é servido (funciona qualquer que seja o nome da pasta). */
 const ROOT_URL = new URL("../", import.meta.url);
@@ -127,6 +128,16 @@ function registerSfx(dice3d, DiceSFX) {
       playSound(`crit_${pair.fx}`);
     }
   }
+  class DrcDragonShadow extends DiceSFX {
+    static id = "DrcDragonShadow";
+    static specialEffectName = "DRC.sfx.shadow";
+    static PLAY_ONLY_ONCE_PER_MESH = true;
+    async play() {
+      if (!isDraconisaD20(this.dicemesh)) return false;
+      dragonCritical(this.dicemesh);
+    }
+  }
+  dice3d.addSFXMode(DrcDragonShadow);
   dice3d.addSFXMode(DrcGlow);
   dice3d.addSFXMode(DrcCritical);
 }
@@ -217,8 +228,33 @@ function playSound(name) {
 // Uma nova rolagem limpa os críticos da anterior (âmbar, metades, olho, pó).
 Hooks.on("diceSoNiceRollStart", () => clearCriticals());
 
+// --- 20 natural no d20 do Olhar da Draconisa: a sombra da Draconisa passa pela mesa ---
+function isDraconisaD20(m) {
+  return m?.isMesh && m.shape === "d20" && m.material?.userData?.system === FEAR_SYSTEM;
+}
+function dragonCritical(mesh) {
+  if (mesh) boostMesh(mesh);
+  playDragonShadow(MODULE_ROOT);
+  playSound("d20_draconisa");
+}
+function naturalTwentyMesh() {
+  let found = null, any = null;
+  game.dice3d?.box?.diceScene?.scene?.traverse((o) => {
+    if (!isDraconisaD20(o)) return;
+    any ??= o;
+    if (meshValue(o) === 20) found = o;
+  });
+  return found ?? any;
+}
+
 Hooks.on("diceSoNiceRollComplete", (messageId) => {
   if (game.settings.get(MODULE_ID, "effectsMode") !== "auto") return;
+  const rolls = game.messages.get(messageId)?.rolls ?? [];
+  const nat20 = rolls.some((r) => r.dice?.some((d) => d.faces === 20 && d.results?.some((x) => x.active !== false && x.result === 20)));
+  if (nat20) {
+    const mesh = naturalTwentyMesh();
+    if (mesh) dragonCritical(mesh);
+  }
   const roll = game.messages.get(messageId)?.rolls?.find(isDuality);
   if (roll) highlightDuality(roll);
 });
