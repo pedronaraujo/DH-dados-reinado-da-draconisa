@@ -1,1 +1,37 @@
-# DH-dados-reinado-da-draconisa
+# Dados do Reinado da Draconisa
+
+Cinco conjuntos de dados animados para o **Dice So Nice**, feitos para a campanha de Daggerheart *Reinado da Draconisa*.
+
+| Conjunto | Para quem | Face especial |
+|---|---|---|
+| Vidente das Estrelas | Jogadores | Estrela no 12 do d12 de Esperança |
+| Elixir de Seivarina | Jogadores | Selo de cera com garrafa no 12 dos d12 |
+| Surto de Mana | Jogadores | Símbolo de mana no 12 dos d12 |
+| Corte de Vento | Jogadores | Espadas sobre asas de fada no 12 do d12 de Esperança |
+| Olhar da Draconisa | Mestre e dado de Medo de todos | Lua com dragão no 20 e no 12 |
+
+Os efeitos são shaders que rodam dentro do Dice So Nice: estrelas e constelações que se formam, seiva que balança no vidro, correntes de fogo e água, cortes de vento e o olho de dragão que acompanha a mesa.
+
+## Instalação
+
+No Foundry, em **Instalar módulo**, cole o manifesto:
+
+```
+https://github.com/pedronaraujo/DH-dados-reinado-da-draconisa/releases/latest/download/module.json
+```
+
+Requer o Dice So Nice 6 ou mais recente.
+
+## Distribuir os conjuntos
+
+Como GM, abra **Configurações → Configurar módulos → Dados do Reinado da Draconisa → Distribuir conjuntos**. Escolha o conjunto de cada usuário na lista:
+
+- os dados comuns e o dado de **Esperança** passam a usar o conjunto escolhido;
+- o dado de **Medo** passa a ser o do Olhar da Draconisa;
+- o conjunto do mestre troca os dados comuns do GM pelo Olhar da Draconisa.
+
+Os botões coloridos jogam uma prévia de cada conjunto só para você. Para desfazer, escolha "Padrão do Dice So Nice" ou clique na seta: o usuário volta à aparência que tinha antes.
+
+Os conjuntos também aparecem na janela do Dice So Nice de cada jogador, no grupo **Reinado da Draconisa**.
+
+Criado por Pedro Tostes.
