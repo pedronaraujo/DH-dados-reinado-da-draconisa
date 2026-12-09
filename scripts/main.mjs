@@ -23,6 +23,12 @@ Hooks.once("init", () => {
     type: DiceAssignmentApp,
     restricted: true,
   });
+  game.settings.register(MODULE_ID, "effectsMode", {
+    name: "DRC.settings.mode.name",
+    hint: "DRC.settings.mode.hint",
+    scope: "world", config: true, type: String, default: "auto",
+    choices: { auto: "DRC.settings.mode.auto", dsn: "DRC.settings.mode.dsn" },
+  });
   game.settings.register(MODULE_ID, "sounds", {
     name: "DRC.settings.sounds.name",
     hint: "DRC.settings.sounds.hint",
@@ -36,17 +42,17 @@ Hooks.once("init", () => {
   game.modules.get(MODULE_ID).api = { KITS, applyKit, removeKit, open: () => new DiceAssignmentApp().render(true) };
 });
 
-async function loadDiceSystemClass() {
+async function loadDsnApi() {
   const url = new URL(foundry.utils.getRoute("modules/dice-so-nice/api.js"), window.location.origin).href;
-  return (await import(url)).DiceSystem;
+  return import(url);
 }
 
 Hooks.once("diceSoNiceReady", (dice3d) => registerDice(dice3d));
 
 /** Registra os conjuntos no Dice So Nice (exportado para testes sem reinstalar). */
 export async function registerDice(dice3d) {
-  let DiceSystem;
-  try { DiceSystem = await loadDiceSystemClass(); }
+  let DiceSystem, DiceSFX;
+  try { ({ DiceSystem, DiceSFX } = await loadDsnApi()); }
   catch (err) {
     console.error(`${MODULE_ID} | Dice So Nice sem api.js`, err);
     ui.notifications?.error(game.i18n.localize("DRC.notify.updateDsn"), { permanent: true });
@@ -84,6 +90,58 @@ export async function registerDice(dice3d) {
       });
     }
   }
+  if (DiceSFX) registerSfx(dice3d, DiceSFX);
+}
+
+/**
+ * Efeitos na lista de Efeitos Especiais do Dice So Nice, para quem prefere
+ * configurar ali (gatilhos "Duality · Com Esperança / Com Medo / Crítico").
+ */
+function registerSfx(dice3d, DiceSFX) {
+  class DrcGlow extends DiceSFX {
+    static id = "DrcGlow";
+    static specialEffectName = "DRC.sfx.glow";
+    static PLAY_ONLY_ONCE_PER_MESH = true;
+    async play() {
+      const m = this.dicemesh;
+      const fx = m?.material?.userData?.drcFx;
+      if (!fx) return false;
+      // O gatilho vale para os dois d12 da dualidade: brilha só o que venceu.
+      const roll = game.messages.get(this.options?._messageId)?.rolls?.find(isDuality);
+      if (roll) {
+        const isFear = m.material.userData.system === FEAR_SYSTEM;
+        if (roll.isCritical || (isFear ? !roll.withFear : !roll.withHope)) return false;
+      }
+      boostMesh(m);
+      playSound(fx === "draconisa" ? "medo" : fx);
+    }
+  }
+  class DrcCritical extends DiceSFX {
+    static id = "DrcCritical";
+    static specialEffectName = "DRC.sfx.critical";
+    static PLAY_ONLY_ONCE_PER_MESH = true;
+    async play() {
+      const pair = criticalPair(this.dicemesh);
+      if (!pair) return false;
+      runCritical(pair.fx, pair.hope, pair.fear);
+      playSound(`crit_${pair.fx}`);
+    }
+  }
+  dice3d.addSFXMode(DrcGlow);
+  dice3d.addSFXMode(DrcCritical);
+}
+
+/** Acha o par Esperança/Medo na mesa a partir de um dos dois dados (uma vez por par). */
+const CRIT_DONE = new WeakSet();
+function criticalPair(mesh) {
+  const meshes = dualityMeshes();
+  const sys = (m) => m.material.userData.system;
+  const fear = sys(mesh) === FEAR_SYSTEM ? mesh : meshes.find((m) => m !== mesh && sys(m) === FEAR_SYSTEM);
+  const hope = sys(mesh) !== FEAR_SYSTEM ? mesh : meshes.find((m) => m !== mesh && HOPE_SYSTEMS.has(sys(m)) && sys(m) !== FEAR_SYSTEM);
+  const fx = hope?.material?.userData?.drcFx;
+  if (!hope || !fear || !fx || fx === "draconisa" || CRIT_DONE.has(fear)) return null;
+  CRIT_DONE.add(fear);
+  return { hope, fear, fx };
 }
 
 // ---------------------------------------------------------------------------
@@ -157,6 +215,7 @@ function playSound(name) {
 }
 
 Hooks.on("diceSoNiceRollComplete", (messageId) => {
+  if (game.settings.get(MODULE_ID, "effectsMode") !== "auto") return;
   const roll = game.messages.get(messageId)?.rolls?.find(isDuality);
   if (roll) highlightDuality(roll);
 });
