@@ -43,7 +43,7 @@ ${LIB}
 void main(){vec2 p=vUv-.5;float r=length(p);float a=atan(p.y,p.x);float rays=pow(abs(sin(a*7.+1.)),30.)+pow(abs(sin(a*11.+2.)),40.)*.7;
 float core=smoothstep(.12*k+.02,0.,r);float halo=smoothstep(.5,0.,r)*.35;float ray=rays*smoothstep(.5,.0,r)*1.2;
 float st=step(.985,h2(floor(p*60.)))*smoothstep(.5*k+.05,0.,abs(r-.38*k));
-vec3 c=vec3(.8,.88,1.)*(core*2.+halo+ray)+vec3(1.)*st*3.;float f=smoothstep(0.,.08,k)*(1.-smoothstep(.45,1.,k));gl_FragColor=vec4(c*f,1.);}`;
+vec3 c=vec3(.8,.88,1.)*(core*2.+halo+ray);float f=smoothstep(0.,.08,k)*(1.-smoothstep(.45,1.,k));gl_FragColor=vec4(c*f,1.);}`;
 
 const FS_GOLD = `varying vec3 vP;varying vec3 vN;varying vec3 vV;varying vec3 vC;varying vec3 vU;void main(){vec3 N=normalize(vN),V=normalize(vV);float fr=pow(1.-max(dot(N,V),0.),1.5);float sp=pow(max(dot(reflect(-normalize(vec3(.4,.8,.6)),N),V),0.),40.);
 vec3 c=mix(vec3(.9,.5,.05),vec3(1.,.85,.4),fr)+vec3(1.)*sp*1.5+vec3(1.,.6,.1)*.25;gl_FragColor=vec4(c,1.);}`;
@@ -83,13 +83,13 @@ void main(){float e=max(0.,k-aSeed.w*.75);vec3 d=normalize(aSeed.xyz);
 vec3 sw=vec3(sin(e*2.+aSeed.w*30.),0.,cos(e*2.3+aSeed.x*20.))*R*.35*e;
 vec3 wp=aBase+d*R*(1.-exp(-e*1.6))*(1.2+1.6*fract(aSeed.w*7.))+upW*R*e*e*.18+sw;
 float life=step(0.,k-aSeed.w*.75)*(1.-smoothstep(1.6,3.2,e));
-float size=R*(.035+.05*fract(aSeed.w*13.))*life;
+float size=R*(.008+.014*fract(aSeed.w*13.))*life;
 vec4 mv=viewMatrix*vec4(wp,1.);mv.xy+=aCorner*size;gl_Position=projectionMatrix*mv;
 vC=aCorner;vA=life;vS=aSeed.w;}`;
 const FS_DUST = `uniform float t;varying vec2 vC;varying float vA;varying float vS;
 void main(){float r=length(vC);if(r>1.)discard;float core=smoothstep(1.,0.,r);core*=core;
 float tw=.55+.45*sin(t*(6.+vS*9.)+vS*80.);vec3 c=mix(vec3(.45,1.,.6),vec3(.8,.9,1.),fract(vS*17.));c=mix(c,vec3(1.),step(.85,fract(vS*31.)));
-gl_FragColor=vec4(c*core*vA*tw*1.8,1.);}`;
+gl_FragColor=vec4(c*core*vA*tw*2.6,1.);}`;
 
 /** Peças do three.js tiradas dos próprios dados do Dice So Nice. */
 function kitFrom(mesh) {
@@ -150,7 +150,10 @@ function shaderMat(K, vs, fs, uniforms, opts = {}) {
     sh.vertexShader = vs;
     // Cores pensadas em sRGB: converte para linear e deixa o three.js fazer a saída.
     sh.fragmentShader = fs.replace(/void main\(\)\{/, "void drcMain(){")
-      + "\nvoid main(){drcMain();gl_FragColor.rgb=pow(max(gl_FragColor.rgb,vec3(0.)),vec3(2.2));gl_FragColor=linearToOutputTexel(gl_FragColor);}";
+      + "\nvoid main(){drcMain();gl_FragColor.rgb=pow(max(gl_FragColor.rgb,vec3(0.)),vec3(2.2));"
+      // Objetos de luz (aditivos): o alfa segue o brilho, para não pintar a tela de preto.
+      + (opts.additive ? "float drcL=max(max(gl_FragColor.r,gl_FragColor.g),gl_FragColor.b);gl_FragColor.a=clamp(sqrt(drcL),0.,1.);gl_FragColor.rgb/=max(gl_FragColor.a,.001);" : "")
+      + "gl_FragColor=linearToOutputTexel(gl_FragColor);}";
   };
   m.customProgramCacheKey = () => key + fs.length;
   m.transparent = !!opts.transparent;
@@ -167,6 +170,10 @@ const ease = (x) => x * x * (3 - 2 * x);
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 
 /** Dispara o crítico. hope/fear: meshes dos d12 na cena; fx: efeito do conjunto de Esperança. */
+const ACTIVE = new Set();
+/** Remove os efeitos de crítico que ainda estão na mesa (chamado quando começa uma nova rolagem). */
+export function clearCriticals() { for (const c of [...ACTIVE]) c(); }
+
 export function runCritical(fx, hope, fear) {
   const box = game.dice3d?.box;
   const scene = box?.diceScene?.scene, camera = box?.diceScene?.camera;
@@ -231,7 +238,7 @@ export function runCritical(fx, hope, fear) {
       const g = fear.geometry.index ? fear.geometry.toNonIndexed() : fear.geometry;
       const pos = g.attributes.position.array;
       fear.updateMatrixWorld(true);
-      const mw = fear.matrixWorld, tri = pos.length / 9, N = 1600;
+      const mw = fear.matrixWorld, tri = pos.length / 9, N = 4200;
       const base = new Float32Array(N * 12), corner = new Float32Array(N * 8), seed = new Float32Array(N * 16), p = new Float32Array(N * 12);
       const idx = [];
       const A = new K.Vec3(), B = new K.Vec3(), C = new K.Vec3();
@@ -273,8 +280,8 @@ export function runCritical(fx, hope, fear) {
       coat.scale.setScalar(fear.scale.x * 1.2);
     } else if (fx === "mana") {
       eyeU = { t: u(0) };
-      eye = add(new K.Mesh(sphereGeo(K), shaderMat(K, VS_LIT, FS_EYE, eyeU)));
-      eye.visible = false;
+      eye = add(new K.Mesh(sphereGeo(K), shaderMat(K, VS_LIT, FS_EYE, eyeU, { depthTest: false })));
+      eye.visible = false; eye.renderOrder = 30;
       eye.scale.setScalar(R * 0.66);
     } else if (fx === "vento") {
       // Segunda metade: o mesmo dado, com material próprio e o lado oposto do corte.
@@ -333,6 +340,8 @@ export function runCritical(fx, hope, fear) {
         const mm = ease(clamp01(k / 2.4));
         crit().melt.value = mm;
         crit().labFade.value = clamp01(mm * 1.6);
+        crit().fadeOut.value = clamp01((k - 1.2) / 1.8);
+        if (crit().fadeOut.value >= 1) fear.visible = false;
         if (mm > .3) {
           crit().noEye.value = 1;
           eye.visible = true; eyeU.t.value = time();
@@ -365,6 +374,7 @@ export function runCritical(fx, hope, fear) {
   function cleanup() {
     if (finished) return;
     finished = true;
+    ACTIVE.delete(cleanup);
     canvas.app?.ticker?.remove(tick);
     for (const o of objs) {
       o.parent?.remove(o);
@@ -372,11 +382,12 @@ export function runCritical(fx, hope, fear) {
     }
     if (fearMat?.userData?.drcCrit) {
       const c = fearMat.userData.drcCrit;
-      c.clip.value.set(0, 0, 0, 0); c.melt.value = 0; c.coat.value = 0; c.hard.value = 0; c.noEye.value = 0; c.labFade.value = 0; c.dissolve.value = 0;
+      c.clip.value.set(0, 0, 0, 0); c.melt.value = 0; c.coat.value = 0; c.hard.value = 0; c.noEye.value = 0; c.labFade.value = 0; c.dissolve.value = 0; c.fadeOut.value = 0;
     }
     fear.visible = true;
   }
 
   canvas.app?.ticker?.add(tick);
+  ACTIVE.add(cleanup);
   return cleanup;
 }

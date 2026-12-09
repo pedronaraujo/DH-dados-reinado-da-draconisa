@@ -79,7 +79,7 @@ function fragPars(fx) {
   let s = `
 uniform float uDrcTime; uniform float uDrcSpawn; uniform float uDrcBoostT; uniform vec3 uDrcSparkle; uniform float uDrcLin;
 varying vec3 drcP; varying vec3 drcD; varying vec3 drcC; varying vec3 drcU; varying vec3 drcWorldUp;
-uniform vec4 uDrcClip; uniform float uDrcMelt; uniform float uDrcCoat; uniform float uDrcHard; uniform float uDrcNoEye; uniform float uDrcLabFade; uniform float uDrcDissolve;
+uniform vec4 uDrcClip; uniform float uDrcMelt; uniform float uDrcCoat; uniform float uDrcHard; uniform float uDrcNoEye; uniform float uDrcLabFade; uniform float uDrcDissolve; uniform float uDrcFadeOut;
 float t; float amp; float boost; float melt; float coat; float hard; float noeye;
 `;
   let lib = GLSL.lib;
@@ -128,6 +128,7 @@ const FRAG_END = `
   // As cores do efeito estão em sRGB; o Dice So Nice renderiza em espaço linear e corrige no fim.
   gl_FragColor.rgb = pow(clamp(gl_FragColor.rgb, 0.0, 8.0), vec3(2.2));
   gl_FragColor = linearToOutputTexel(gl_FragColor);
+  gl_FragColor.a *= 1.0 - uDrcFadeOut;
   if (uDrcDissolve > 0.0) gl_FragColor.rgb += vec3(0.75, 0.9, 1.0) * smoothstep(0.08, 0.0, drcDn - uDrcDissolve) * 2.5;
 }
 #include <dithering_fragment>
@@ -173,6 +174,7 @@ export function injectShader(shader, material) {
   U.uDrcClip = ud.drcCrit.clip; U.uDrcMelt = ud.drcCrit.melt; U.uDrcCoat = ud.drcCrit.coat;
   U.uDrcHard = ud.drcCrit.hard; U.uDrcNoEye = ud.drcCrit.noEye; U.uDrcLabFade = ud.drcCrit.labFade;
   U.uDrcDissolve = ud.drcCrit.dissolve;
+  U.uDrcFadeOut = ud.drcCrit.fadeOut;
   U.uDrcSparkle = { value: V(...FX_STYLE[fx].sparkle) };
   U.uDrcLin = { value: material.map?.colorSpace === "srgb" ? 1 : 0 };
   if (fx === "vidente") {
@@ -196,7 +198,7 @@ export function injectShader(shader, material) {
 export function newCrit() {
   return {
     clip: { value: V4(0, 0, 0, 0) }, melt: { value: 0 }, coat: { value: 0 },
-    hard: { value: 0 }, noEye: { value: 0 }, labFade: { value: 0 }, dissolve: { value: 0 },
+    hard: { value: 0 }, noEye: { value: 0 }, labFade: { value: 0 }, dissolve: { value: 0 }, fadeOut: { value: 0 },
   };
 }
 
