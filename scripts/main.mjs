@@ -3,7 +3,7 @@
 import { MODULE_ID, SYSTEMS, KITS, FACES } from "./sets.mjs";
 import { prepareMaterial, injectShader, onSpawn, boostMesh } from "./shader.mjs";
 import { DiceAssignmentApp, applyKit, removeKit } from "./app.mjs";
-import { runCritical } from "./crit.mjs";
+import { runCritical, clearCriticals } from "./crit.mjs";
 
 /** Pasta em que o módulo é servido (funciona qualquer que seja o nome da pasta). */
 const ROOT_URL = new URL("../", import.meta.url);
@@ -213,6 +213,9 @@ function playSound(name) {
     autoplay: true, loop: false,
   }, false);
 }
+
+// Uma nova rolagem limpa os críticos da anterior (âmbar, metades, olho, pó).
+Hooks.on("diceSoNiceRollStart", () => clearCriticals());
 
 Hooks.on("diceSoNiceRollComplete", (messageId) => {
   if (game.settings.get(MODULE_ID, "effectsMode") !== "auto") return;
