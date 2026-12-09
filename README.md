@@ -34,7 +34,14 @@ Os botões coloridos jogam uma prévia de cada conjunto só para você. Para des
 
 ## Efeitos da dualidade
 
-Num teste de dualidade, quando sai **com Esperança** (sucesso ou falha), o d12 de Esperança brilha forte no tema do conjunto. Quando sai **com Medo**, o Olhar da Draconisa dilata a pupila, acende em verde e solta uma baforada. Críticos não têm efeito. Todos na mesa veem.
+Num teste de dualidade, quando sai **com Esperança** (sucesso ou falha), o d12 de Esperança brilha forte no tema do conjunto. Quando sai **com Medo**, o Olhar da Draconisa dilata a pupila, acende em verde e solta uma baforada. Todos na mesa veem.
+
+No **crítico** (os dois d12 com o mesmo número), o dado de Esperança ataca o de Medo, cada conjunto do seu jeito:
+
+- Vidente das Estrelas: um cometa estelar explode o dado de Medo em estilhaços;
+- Elixir de Seivarina: um jato de seiva cobre o dado de Medo com uma camada grossa de âmbar, que endurece;
+- Surto de Mana: um raio de fogo e água derrete o dado de Medo, e o olho cai inteiro na mesa;
+- Corte de Vento: uma lâmina corta o dado de Medo ao meio.
 
 Cada efeito tem um som. Cada pessoa pode desligar os sons ou ajustar o volume em **Configurações → Configurar módulos**.
 

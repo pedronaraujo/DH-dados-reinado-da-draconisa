@@ -3,6 +3,7 @@
 import { MODULE_ID, SYSTEMS, KITS, FACES } from "./sets.mjs";
 import { prepareMaterial, injectShader, onSpawn, boostMesh } from "./shader.mjs";
 import { DiceAssignmentApp, applyKit, removeKit } from "./app.mjs";
+import { runCritical } from "./crit.mjs";
 
 /** Pasta em que o módulo é servido (funciona qualquer que seja o nome da pasta). */
 const ROOT_URL = new URL("../", import.meta.url);
@@ -120,8 +121,19 @@ function highlightDuality(roll) {
   const sys = (m) => m.material.userData.system;
   const pick = (test, value) => meshes.find((m) => test(sys(m)) && meshValue(m) === value)
     ?? meshes.find((m) => test(sys(m)));
-  // Críticos não têm efeito; com Esperança brilha o dado de Esperança, com Medo o de Medo.
-  if (roll.isCritical) return;
+  // Crítico: o dado de Esperança ataca o de Medo, no estilo do conjunto.
+  if (roll.isCritical) {
+    const hope = pick((s) => HOPE_SYSTEMS.has(s) && s !== FEAR_SYSTEM, hopeV);
+    const fear = meshes.find((m) => m !== hope && sys(m) === FEAR_SYSTEM && meshValue(m) === fearV)
+      ?? meshes.find((m) => m !== hope && sys(m) === FEAR_SYSTEM);
+    const fx = hope?.material.userData.drcFx;
+    if (hope && fear && fx && fx !== "draconisa") {
+      runCritical(fx, hope, fear);
+      playSound(`crit_${fx}`);
+    }
+    return;
+  }
+  // Com Esperança brilha o dado de Esperança; com Medo, o de Medo.
   if (roll.withHope) {
     const m = pick((s) => HOPE_SYSTEMS.has(s) && s !== FEAR_SYSTEM, hopeV);
     if (m) { boostMesh(m); playSound(m.material.userData.drcFx); }
@@ -148,4 +160,4 @@ Hooks.on("diceSoNiceRollComplete", (messageId) => {
   if (roll) highlightDuality(roll);
 });
 
-export const _test = { highlightDuality, dualityMeshes, meshValue };
+export const _test = { highlightDuality, dualityMeshes, meshValue, runCritical };

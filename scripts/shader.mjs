@@ -22,6 +22,12 @@ class Vec3 {
   toArray(a = [], o = 0) { a[o] = this.x; a[o + 1] = this.y; a[o + 2] = this.z; return a; }
 }
 const V = (...a) => new Vec3(...a);
+class Vec4 {
+  constructor(x = 0, y = 0, z = 0, w = 0) { this.x = x; this.y = y; this.z = z; this.w = w; }
+  set(x, y, z, w) { this.x = x; this.y = y; this.z = z; this.w = w; return this; }
+  toArray(a = [], o = 0) { a[o] = this.x; a[o + 1] = this.y; a[o + 2] = this.z; a[o + 3] = this.w; return a; }
+}
+const V4 = (...a) => new Vec4(...a);
 
 let CONS = null;
 function constellationUniforms() {
@@ -37,16 +43,32 @@ function constellationUniforms() {
 }
 
 const VERT_PARS = `
-uniform float uDrcScale;
-varying vec3 drcP; varying vec3 drcD; varying vec3 drcC; varying vec3 drcU;
+uniform float uDrcScale; uniform float uDrcMelt; uniform float uDrcTime;
+varying vec3 drcP; varying vec3 drcD; varying vec3 drcC; varying vec3 drcU; varying vec3 drcWorldUp;
 `;
 const VERT_MAIN = `
+vec3 drcOrig = transformed;
+{
+  // Derretimento (crítico do Surto de Mana): o topo afunda e a base se espalha.
+  vec3 drcUpO = normalize((inverse(modelMatrix) * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+  if (uDrcMelt > 0.0) {
+    vec3 q = transformed * uDrcScale;
+    float hg = dot(q, drcUpO);
+    float sag = uDrcMelt * (hg + 1.1) * 0.62;
+    q -= drcUpO * sag;
+    vec3 lat = q - drcUpO * dot(q, drcUpO);
+    q += lat * uDrcMelt * 0.75 * smoothstep(0.2, -1.2, dot(q, drcUpO));
+    q += drcUpO * uDrcMelt * 0.05 * sin(dot(drcOrig * uDrcScale, vec3(9.0, 7.0, 5.0)) + uDrcTime * 3.0);
+    transformed = q / uDrcScale;
+  }
+  drcWorldUp = drcUpO;
+}
 #include <project_vertex>
 {
   mat4 drcIm = inverse(modelMatrix);
   vec3 drcCam = (drcIm * vec4(cameraPosition, 1.0)).xyz;
-  drcP = transformed * uDrcScale;
-  drcD = normalize(transformed - drcCam);
+  drcP = drcOrig * uDrcScale;
+  drcD = normalize(drcOrig - drcCam);
   drcC = drcCam * uDrcScale;
   vec3 drcCamUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
   drcU = normalize((drcIm * vec4(drcCamUp, 0.0)).xyz);
@@ -56,8 +78,9 @@ const VERT_MAIN = `
 function fragPars(fx) {
   let s = `
 uniform float uDrcTime; uniform float uDrcSpawn; uniform float uDrcBoostT; uniform vec3 uDrcSparkle; uniform float uDrcLin;
-varying vec3 drcP; varying vec3 drcD; varying vec3 drcC; varying vec3 drcU;
-float t; float amp; float boost;
+varying vec3 drcP; varying vec3 drcD; varying vec3 drcC; varying vec3 drcU; varying vec3 drcWorldUp;
+uniform vec4 uDrcClip; uniform float uDrcMelt; uniform float uDrcCoat; uniform float uDrcHard; uniform float uDrcNoEye; uniform float uDrcLabFade;
+float t; float amp; float boost; float melt; float coat; float hard; float noeye;
 `;
   let lib = GLSL.lib;
   if (fx === "vidente") {
@@ -87,14 +110,15 @@ vec4 drcLab = vec4(0.0);
 `;
 const FRAG_END = `
 {
-  t = uDrcTime;
+  if (uDrcClip.w != 0.0 && dot(drcP, uDrcClip.xyz) * uDrcClip.w < 0.0) discard;
+  t = uDrcTime; melt = uDrcMelt; coat = uDrcCoat; hard = uDrcHard; noeye = uDrcNoEye;
   amp = max(0.0, 1.0 - (uDrcTime - uDrcSpawn) / 3.0) * 0.9 + 0.12;
   float drcBt = uDrcTime - uDrcBoostT;
   boost = (drcBt > 0.0 && drcBt < 4.0) ? smoothstep(0.0, 0.35, drcBt) * (1.0 - smoothstep(2.4, 3.8, drcBt)) : 0.0;
   vec4 drcE = drcFx(drcP, normalize(drcD), drcC, drcU, normalize(normal), normalize(vViewPosition));
   vec3 drcL = drcLab.rgb;
   if (uDrcLin > 0.5) drcL = pow(max(drcL, vec3(0.0)), vec3(1.0 / 2.2));
-  float drcA = drcLab.a;
+  float drcA = drcLab.a * (1.0 - uDrcLabFade);
   drcL += uDrcSparkle * stars(drcP, 60.0, 0.6, 8.0) * step(0.5, drcA) * 1.5;
   drcL *= 1.0 + boost * 0.5;
   gl_FragColor = vec4(mix(drcE.rgb, drcL, drcA), mix(drcE.a, 1.0, drcA));
@@ -137,6 +161,10 @@ export function injectShader(shader, material) {
   U.uDrcSpawn = material.userData.drcSpawn;
   material.userData.drcBoost ??= { value: -100 };
   U.uDrcBoostT = material.userData.drcBoost;
+  const ud = material.userData;
+  ud.drcCrit ??= newCrit();
+  U.uDrcClip = ud.drcCrit.clip; U.uDrcMelt = ud.drcCrit.melt; U.uDrcCoat = ud.drcCrit.coat;
+  U.uDrcHard = ud.drcCrit.hard; U.uDrcNoEye = ud.drcCrit.noEye; U.uDrcLabFade = ud.drcCrit.labFade;
   U.uDrcSparkle = { value: V(...FX_STYLE[fx].sparkle) };
   U.uDrcLin = { value: material.map?.colorSpace === "srgb" ? 1 : 0 };
   if (fx === "vidente") {
@@ -156,14 +184,29 @@ export function injectShader(shader, material) {
  * Destaca um dado na mesa (vencedor da dualidade ou o Medo do Olhar da Draconisa).
  * O material é compartilhado entre dados iguais; por isso este dado ganha uma cópia própria.
  */
-export function boostMesh(mesh) {
+/** Uniforms do crítico (corte, derretimento, âmbar), próprios de cada material. */
+export function newCrit() {
+  return {
+    clip: { value: V4(0, 0, 0, 0) }, melt: { value: 0 }, coat: { value: 0 },
+    hard: { value: 0 }, noEye: { value: 0 }, labFade: { value: 0 },
+  };
+}
+
+export function ownMaterial(mesh) {
   const m = mesh?.material;
-  if (!m?.userData?.drcFx || Array.isArray(m)) return;
+  if (!m?.userData?.drcFx || Array.isArray(m)) return null;
   if (!m.userData.drcOwn) {
     const c = m.clone();
-    c.userData = { ...m.userData, drcOwn: true, drcBoost: { value: -100 } };
+    c.userData = { ...m.userData, drcOwn: true, drcBoost: { value: -100 }, drcCrit: newCrit() };
+    c.onBeforeCompile = m.onBeforeCompile;
+    c.customProgramCacheKey = m.customProgramCacheKey;
     c.mixer = m.mixer;
     mesh.material = c;
   }
-  mesh.material.userData.drcBoost.value = game.dice3d.uniforms.time.value;
+  return mesh.material;
+}
+
+export function boostMesh(mesh) {
+  const m = ownMaterial(mesh);
+  if (m) m.userData.drcBoost.value = game.dice3d.uniforms.time.value;
 }
