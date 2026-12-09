@@ -31,7 +31,17 @@
       },
       "volume": {
         "name": "Volume dos sons dos dados"
+      },
+      "mode": {
+        "name": "Como disparar os efeitos",
+        "hint": "Automático: os efeitos de Esperança, Medo e crítico disparam sozinhos em toda dualidade. Pela lista do Dice So Nice: os efeitos só aparecem quando configurados em Dice So Nice → Efeitos Especiais (\"Draconisa: brilho do conjunto\" e \"Draconisa: golpe crítico\").",
+        "auto": "Automático",
+        "dsn": "Pela lista do Dice So Nice"
       }
+    },
+    "sfx": {
+      "glow": "Draconisa: brilho do conjunto",
+      "critical": "Draconisa: golpe crítico"
     }
   }
 }

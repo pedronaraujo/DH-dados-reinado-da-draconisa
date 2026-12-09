@@ -31,7 +31,17 @@
       },
       "volume": {
         "name": "Dice sound volume"
+      },
+      "mode": {
+        "name": "How effects are triggered",
+        "hint": "Automatic: Hope, Fear and critical effects play on every duality roll. Dice So Nice list: effects only play when set up in Dice So Nice → Special Effects (\"Draconisa: set glow\" and \"Draconisa: critical strike\").",
+        "auto": "Automatic",
+        "dsn": "Dice So Nice list"
       }
+    },
+    "sfx": {
+      "glow": "Draconisa: set glow",
+      "critical": "Draconisa: critical strike"
     }
   }
 }

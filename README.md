@@ -43,6 +43,8 @@ No **crítico** (os dois d12 com o mesmo número), o dado de Esperança ataca o 
 - Surto de Mana: um raio de fogo e água derrete o dado de Medo, e o olho cai inteiro na mesa;
 - Corte de Vento: uma lâmina corta o dado de Medo ao meio.
 
+Em **Configurar módulos**, o GM escolhe como os efeitos disparam: **Automático** (em toda dualidade) ou **Pela lista do Dice So Nice**. No segundo modo, cada pessoa configura em Dice So Nice → **Efeitos Especiais**: tipo de dado *Duality*, resultado *With Hope* ou *With Fear* com o efeito **Draconisa: brilho do conjunto**, e resultado *Critical* com **Draconisa: golpe crítico**.
+
 Cada efeito tem um som. Cada pessoa pode desligar os sons ou ajustar o volume em **Configurações → Configurar módulos**.
 
 Os conjuntos também aparecem na janela do Dice So Nice de cada jogador, no grupo **Reinado da Draconisa**.
