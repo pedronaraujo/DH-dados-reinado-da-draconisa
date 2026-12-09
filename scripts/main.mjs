@@ -1,0 +1,163 @@
+// Dados do Reinado da Draconisa — conjuntos animados para o Dice So Nice.
+
+import { MODULE_ID, SYSTEMS, KITS, FACES } from "./sets.mjs";
+import { prepareMaterial, injectShader, onSpawn, boostMesh } from "./shader.mjs";
+import { DiceAssignmentApp, applyKit, removeKit } from "./app.mjs";
+import { runCritical } from "./crit.mjs";
+
+/** Pasta em que o módulo é servido (funciona qualquer que seja o nome da pasta). */
+const ROOT_URL = new URL("../", import.meta.url);
+const MODULE_ROOT = ROOT_URL.origin === window.location.origin
+  ? ROOT_URL.pathname.replace(/^\//, "")
+  : ROOT_URL.href;
+export const COLORSET = "drc-transparente";
+
+const labelPath = (folder, name) => `${MODULE_ROOT}assets/labels/${folder}/${name}.webp`;
+
+Hooks.once("init", () => {
+  game.settings.registerMenu(MODULE_ID, "assign", {
+    name: "DRC.menu.name",
+    label: "DRC.menu.label",
+    hint: "DRC.menu.hint",
+    icon: "fa-solid fa-dice-d20",
+    type: DiceAssignmentApp,
+    restricted: true,
+  });
+  game.settings.register(MODULE_ID, "sounds", {
+    name: "DRC.settings.sounds.name",
+    hint: "DRC.settings.sounds.hint",
+    scope: "client", config: true, type: Boolean, default: true,
+  });
+  game.settings.register(MODULE_ID, "soundVolume", {
+    name: "DRC.settings.volume.name",
+    scope: "client", config: true, type: Number, default: 0.8,
+    range: { min: 0, max: 1, step: 0.05 },
+  });
+  game.modules.get(MODULE_ID).api = { KITS, applyKit, removeKit, open: () => new DiceAssignmentApp().render(true) };
+});
+
+async function loadDiceSystemClass() {
+  const url = new URL(foundry.utils.getRoute("modules/dice-so-nice/api.js"), window.location.origin).href;
+  return (await import(url)).DiceSystem;
+}
+
+Hooks.once("diceSoNiceReady", (dice3d) => registerDice(dice3d));
+
+/** Registra os conjuntos no Dice So Nice (exportado para testes sem reinstalar). */
+export async function registerDice(dice3d) {
+  let DiceSystem;
+  try { DiceSystem = await loadDiceSystemClass(); }
+  catch (err) {
+    console.error(`${MODULE_ID} | Dice So Nice sem api.js`, err);
+    ui.notifications?.error(game.i18n.localize("DRC.notify.updateDsn"), { permanent: true });
+    return;
+  }
+
+  dice3d.addColorset({
+    name: COLORSET,
+    description: "DRC.colorset",
+    category: "Reinado da Draconisa",
+    foreground: "#00000000",
+    background: "#00000000",
+    outline: "none",
+    edge: "#00000000",
+    texture: "none",
+    material: "plastic",
+    font: "Arial",
+    visibility: "hidden",
+  }, "default");
+
+  for (const sys of SYSTEMS) {
+    const system = new DiceSystem(sys.id, sys.name, "default", "Reinado da Draconisa");
+    system.registerProcessMaterialCallback((type, material) => prepareMaterial(sys.fx, type, material));
+    system.registerBeforeShaderCompileCallback((shader, material) => injectShader(shader, material));
+    system.on(DiceSystem.DICE_EVENT_TYPE.SPAWN, ({ dice }) => onSpawn(dice));
+    dice3d.addSystem(system, "default");
+    for (const [type, faces] of Object.entries(FACES)) {
+      const special = sys.special[type] ?? {};
+      dice3d.addDicePreset({
+        type,
+        system: sys.id,
+        colorset: COLORSET,
+        labels: faces.map((f) => labelPath(sys.labels, special[f] ?? f)),
+      });
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Efeito da dualidade: o dado vencedor brilha no tema do conjunto; se vencer o
+// Medo, o Olhar da Draconisa dilata a pupila, acende e solta uma baforada.
+// Roda em todos os clientes que veem a rolagem.
+
+const HOPE_SYSTEMS = new Set(Object.values(KITS).map((k) => k.hope).filter(Boolean));
+const FEAR_SYSTEM = "drc-draconisa";
+
+function isDuality(roll) {
+  const Duality = game.system?.api?.dice?.DualityRoll;
+  return Duality ? roll instanceof Duality : !!roll?.dHope;
+}
+
+/** Valor que a face de cima do dado mostra. */
+function meshValue(mesh) {
+  const v = mesh.result ?? mesh.userData?.result ?? mesh.notation?.result;
+  if (typeof v === "number") return v;
+  if (v && typeof v === "object") return v.result ?? v.value ?? null;
+  return null;
+}
+
+function dualityMeshes() {
+  const out = [];
+  game.dice3d?.box?.diceScene?.scene?.traverse((o) => {
+    if (o.isMesh && o.material?.userData?.drcFx && o.shape === "d12") out.push(o);
+  });
+  return out;
+}
+
+function highlightDuality(roll) {
+  const hopeV = roll.dHope?.total, fearV = roll.dFear?.total;
+  if (hopeV == null || fearV == null) return;
+  const meshes = dualityMeshes();
+  const sys = (m) => m.material.userData.system;
+  const pick = (test, value) => meshes.find((m) => test(sys(m)) && meshValue(m) === value)
+    ?? meshes.find((m) => test(sys(m)));
+  // Crítico: o dado de Esperança ataca o de Medo, no estilo do conjunto.
+  if (roll.isCritical) {
+    const hope = pick((s) => HOPE_SYSTEMS.has(s) && s !== FEAR_SYSTEM, hopeV);
+    const fear = meshes.find((m) => m !== hope && sys(m) === FEAR_SYSTEM && meshValue(m) === fearV)
+      ?? meshes.find((m) => m !== hope && sys(m) === FEAR_SYSTEM);
+    const fx = hope?.material.userData.drcFx;
+    if (hope && fear && fx && fx !== "draconisa") {
+      runCritical(fx, hope, fear);
+      playSound(`crit_${fx}`);
+    }
+    return;
+  }
+  // Com Esperança brilha o dado de Esperança; com Medo, o de Medo.
+  if (roll.withHope) {
+    const m = pick((s) => HOPE_SYSTEMS.has(s) && s !== FEAR_SYSTEM, hopeV);
+    if (m) { boostMesh(m); playSound(m.material.userData.drcFx); }
+  }
+  if (roll.withFear) {
+    const m = pick((s) => s === FEAR_SYSTEM, fearV);
+    if (m) { boostMesh(m); playSound("medo"); }
+  }
+}
+
+/** Som do efeito, se o usuário deixou ligado. */
+function playSound(name) {
+  if (!name || !game.settings.get(MODULE_ID, "sounds")) return;
+  const file = name === "draconisa" ? "medo" : name;
+  foundry.audio.AudioHelper.play({
+    src: `${MODULE_ROOT}assets/sounds/${file}.ogg`,
+    volume: game.settings.get(MODULE_ID, "soundVolume"),
+    autoplay: true, loop: false,
+  }, false);
+}
+
+Hooks.on("diceSoNiceRollComplete", (messageId) => {
+  const roll = game.messages.get(messageId)?.rolls?.find(isDuality);
+  if (roll) highlightDuality(roll);
+});
+
+export const _test = { highlightDuality, dualityMeshes, meshValue, runCritical };

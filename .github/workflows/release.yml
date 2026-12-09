@@ -1,0 +1,28 @@
+name: Release
+on:
+  push:
+    branches: [main]
+    paths: [module.json]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Versão
+        id: v
+        run: echo "version=$(jq -r .version module.json)" >> "$GITHUB_OUTPUT"
+      - name: Já publicada?
+        id: exists
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          if gh release view "v${{ steps.v.outputs.version }}" >/dev/null 2>&1; then echo "yes=true" >> "$GITHUB_OUTPUT"; else echo "yes=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Pacote
+        if: steps.exists.outputs.yes == 'false'
+        run: zip -r module.zip module.json scripts templates styles lang assets README.md
+      - name: Publicar
+        if: steps.exists.outputs.yes == 'false'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "v${{ steps.v.outputs.version }}" module.json module.zip --title "v${{ steps.v.outputs.version }}" --notes "Dados do Reinado da Draconisa v${{ steps.v.outputs.version }}"

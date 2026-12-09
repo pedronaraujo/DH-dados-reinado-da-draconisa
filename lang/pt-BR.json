@@ -1,0 +1,37 @@
+{
+  "DRC": {
+    "menu": {
+      "name": "Conjuntos de dados",
+      "label": "Distribuir conjuntos",
+      "hint": "Escolha o conjunto de dados do Reinado da Draconisa de cada jogador e do mestre."
+    },
+    "app": {
+      "title": "Dados do Reinado da Draconisa",
+      "intro": "Escolha um conjunto para cada usuário. Os dados comuns e o dado de Esperança passam a usar o conjunto; o dado de Medo é sempre o do Olhar da Draconisa. Clique num conjunto para jogar uma prévia só para você.",
+      "user": "Usuário",
+      "set": "Conjunto",
+      "none": "— Padrão do Dice So Nice —",
+      "remove": "Voltar à aparência anterior",
+      "preview": "Jogar uma prévia",
+      "gm": "Mestre",
+      "player": "Jogador",
+      "note": "A troca vale a partir da próxima rolagem. Se o usuário configurou dados diferentes para um tipo específico (por exemplo, só o d20) no Dice So Nice, essa configuração continua valendo para aquele tipo."
+    },
+    "notify": {
+      "applied": "{user} agora usa o conjunto {kit}.",
+      "removed": "{user} voltou à aparência anterior dos dados.",
+      "noDsn": "O Dice So Nice não está ativo.",
+      "updateDsn": "Dados do Reinado da Draconisa: atualize o Dice So Nice (versão 6 ou mais recente)."
+    },
+    "colorset": "Reinado da Draconisa (transparente)",
+    "settings": {
+      "sounds": {
+        "name": "Sons dos efeitos de dualidade",
+        "hint": "Toca um som quando o dado de Esperança ou o de Medo vence e brilha. Vale só para este navegador."
+      },
+      "volume": {
+        "name": "Volume dos sons dos dados"
+      }
+    }
+  }
+}
