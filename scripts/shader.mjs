@@ -125,6 +125,9 @@ const FRAG_END = `
   drcL += uDrcSparkle * stars(drcP, 60.0, 0.6, 8.0) * step(0.5, drcA) * 1.5;
   drcL *= 1.0 + boost * 0.5;
   gl_FragColor = vec4(mix(drcE.rgb, drcL, drcA), mix(drcE.a, 1.0, drcA));
+  // As cores do efeito estão em sRGB; o Dice So Nice renderiza em espaço linear e corrige no fim.
+  gl_FragColor.rgb = pow(clamp(gl_FragColor.rgb, 0.0, 8.0), vec3(2.2));
+  gl_FragColor = linearToOutputTexel(gl_FragColor);
   if (uDrcDissolve > 0.0) gl_FragColor.rgb += vec3(0.75, 0.9, 1.0) * smoothstep(0.08, 0.0, drcDn - uDrcDissolve) * 2.5;
 }
 #include <dithering_fragment>

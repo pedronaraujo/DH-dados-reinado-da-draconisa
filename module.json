@@ -1,7 +1,7 @@
 {
   "id": "dh-dados-reinado-da-draconisa",
   "title": "Dados do Reinado da Draconisa",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Cinco conjuntos de dados animados para o Dice So Nice, da campanha de Daggerheart Reinado da Draconisa: Vidente das Estrelas, Elixir de Seivarina, Surto de Mana, Corte de Vento e Olhar da Draconisa (mestre e dado de Medo). Inclui uma interface para o GM distribuir os conjuntos entre os usuários.",
   "authors": [
     {
@@ -10,7 +10,7 @@
   ],
   "url": "https://github.com/pedronaraujo/DH-dados-reinado-da-draconisa",
   "manifest": "https://github.com/pedronaraujo/DH-dados-reinado-da-draconisa/releases/latest/download/module.json",
-  "download": "https://github.com/pedronaraujo/DH-dados-reinado-da-draconisa/releases/download/v1.0.2/module.zip",
+  "download": "https://github.com/pedronaraujo/DH-dados-reinado-da-draconisa/releases/download/v1.0.3/module.zip",
   "compatibility": {
     "minimum": "13",
     "verified": "14"

@@ -148,7 +148,9 @@ function shaderMat(K, vs, fs, uniforms, opts = {}) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = vs;
-    sh.fragmentShader = fs;
+    // Cores pensadas em sRGB: converte para linear e deixa o three.js fazer a saída.
+    sh.fragmentShader = fs.replace(/void main\(\)\{/, "void drcMain(){")
+      + "\nvoid main(){drcMain();gl_FragColor.rgb=pow(max(gl_FragColor.rgb,vec3(0.)),vec3(2.2));gl_FragColor=linearToOutputTexel(gl_FragColor);}";
   };
   m.customProgramCacheKey = () => key + fs.length;
   m.transparent = !!opts.transparent;
