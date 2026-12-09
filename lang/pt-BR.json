@@ -41,7 +41,8 @@
     },
     "sfx": {
       "glow": "Draconisa: brilho do conjunto",
-      "critical": "Draconisa: golpe crítico"
+      "critical": "Draconisa: golpe crítico",
+      "shadow": "Draconisa: sombra do dragão (d20)"
     }
   }
 }
