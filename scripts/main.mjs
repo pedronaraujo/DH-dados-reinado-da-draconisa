@@ -1,7 +1,7 @@
 // Dados do Reinado da Draconisa — conjuntos animados para o Dice So Nice.
 
 import { MODULE_ID, SYSTEMS, KITS, FACES } from "./sets.mjs";
-import { prepareMaterial, injectShader, onSpawn } from "./shader.mjs";
+import { prepareMaterial, injectShader, onSpawn, boostMesh } from "./shader.mjs";
 import { DiceAssignmentApp, applyKit, removeKit } from "./app.mjs";
 
 /** Pasta em que o módulo é servido (funciona qualquer que seja o nome da pasta). */
@@ -73,3 +73,56 @@ export async function registerDice(dice3d) {
     }
   }
 }
+
+// ---------------------------------------------------------------------------
+// Efeito da dualidade: o dado vencedor brilha no tema do conjunto; se vencer o
+// Medo, o Olhar da Draconisa dilata a pupila, acende e solta uma baforada.
+// Roda em todos os clientes que veem a rolagem.
+
+const HOPE_SYSTEMS = new Set(Object.values(KITS).map((k) => k.hope).filter(Boolean));
+const FEAR_SYSTEM = "drc-draconisa";
+
+function isDuality(roll) {
+  const Duality = game.system?.api?.dice?.DualityRoll;
+  return Duality ? roll instanceof Duality : !!roll?.dHope;
+}
+
+/** Valor que a face de cima do dado mostra. */
+function meshValue(mesh) {
+  const v = mesh.result ?? mesh.userData?.result ?? mesh.notation?.result;
+  if (typeof v === "number") return v;
+  if (v && typeof v === "object") return v.result ?? v.value ?? null;
+  return null;
+}
+
+function dualityMeshes() {
+  const out = [];
+  game.dice3d?.box?.diceScene?.scene?.traverse((o) => {
+    if (o.isMesh && o.material?.userData?.drcFx && o.shape === "d12") out.push(o);
+  });
+  return out;
+}
+
+function highlightDuality(roll) {
+  const hopeV = roll.dHope?.total, fearV = roll.dFear?.total;
+  if (hopeV == null || fearV == null) return;
+  const meshes = dualityMeshes();
+  const sys = (m) => m.material.userData.system;
+  const pick = (test, value) => meshes.find((m) => test(sys(m)) && meshValue(m) === value)
+    ?? meshes.find((m) => test(sys(m)));
+  if (roll.withHope || roll.isCritical) {
+    const m = pick((s) => HOPE_SYSTEMS.has(s) && s !== FEAR_SYSTEM, hopeV);
+    if (m) boostMesh(m);
+  }
+  if (roll.withFear) {
+    const m = pick((s) => s === FEAR_SYSTEM, fearV);
+    if (m) boostMesh(m);
+  }
+}
+
+Hooks.on("diceSoNiceRollComplete", (messageId) => {
+  const roll = game.messages.get(messageId)?.rolls?.find(isDuality);
+  if (roll) highlightDuality(roll);
+});
+
+export const _test = { highlightDuality, dualityMeshes, meshValue };

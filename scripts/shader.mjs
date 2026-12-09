@@ -55,9 +55,9 @@ const VERT_MAIN = `
 
 function fragPars(fx) {
   let s = `
-uniform float uDrcTime; uniform float uDrcSpawn; uniform vec3 uDrcSparkle; uniform float uDrcLin;
+uniform float uDrcTime; uniform float uDrcSpawn; uniform float uDrcBoostT; uniform vec3 uDrcSparkle; uniform float uDrcLin;
 varying vec3 drcP; varying vec3 drcD; varying vec3 drcC; varying vec3 drcU;
-float t; float amp;
+float t; float amp; float boost;
 `;
   let lib = GLSL.lib;
   if (fx === "vidente") {
@@ -89,11 +89,14 @@ const FRAG_END = `
 {
   t = uDrcTime;
   amp = max(0.0, 1.0 - (uDrcTime - uDrcSpawn) / 3.0) * 0.9 + 0.12;
+  float drcBt = uDrcTime - uDrcBoostT;
+  boost = (drcBt > 0.0 && drcBt < 4.0) ? smoothstep(0.0, 0.35, drcBt) * (1.0 - smoothstep(2.4, 3.8, drcBt)) : 0.0;
   vec4 drcE = drcFx(drcP, normalize(drcD), drcC, drcU, normalize(normal), normalize(vViewPosition));
   vec3 drcL = drcLab.rgb;
   if (uDrcLin > 0.5) drcL = pow(max(drcL, vec3(0.0)), vec3(1.0 / 2.2));
   float drcA = drcLab.a;
   drcL += uDrcSparkle * stars(drcP, 60.0, 0.6, 8.0) * step(0.5, drcA) * 1.5;
+  drcL *= 1.0 + boost * 0.5;
   gl_FragColor = vec4(mix(drcE.rgb, drcL, drcA), mix(drcE.a, 1.0, drcA));
 }
 #include <dithering_fragment>
@@ -132,6 +135,8 @@ export function injectShader(shader, material) {
   U.uDrcTime = game.dice3d.uniforms.time;
   U.uDrcScale = material.userData.drcScale;
   U.uDrcSpawn = material.userData.drcSpawn;
+  material.userData.drcBoost ??= { value: -100 };
+  U.uDrcBoostT = material.userData.drcBoost;
   U.uDrcSparkle = { value: V(...FX_STYLE[fx].sparkle) };
   U.uDrcLin = { value: material.map?.colorSpace === "srgb" ? 1 : 0 };
   if (fx === "vidente") {
@@ -145,4 +150,20 @@ export function injectShader(shader, material) {
   shader.fragmentShader = fragPars(fx) + shader.fragmentShader
     .replace("#include <map_fragment>", FRAG_LABEL)
     .replace("#include <dithering_fragment>", FRAG_END);
+}
+
+/**
+ * Destaca um dado na mesa (vencedor da dualidade ou o Medo do Olhar da Draconisa).
+ * O material é compartilhado entre dados iguais; por isso este dado ganha uma cópia própria.
+ */
+export function boostMesh(mesh) {
+  const m = mesh?.material;
+  if (!m?.userData?.drcFx || Array.isArray(m)) return;
+  if (!m.userData.drcOwn) {
+    const c = m.clone();
+    c.userData = { ...m.userData, drcOwn: true, drcBoost: { value: -100 } };
+    c.mixer = m.mixer;
+    mesh.material = c;
+  }
+  mesh.material.userData.drcBoost.value = game.dice3d.uniforms.time.value;
 }
