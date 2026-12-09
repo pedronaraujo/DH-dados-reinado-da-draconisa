@@ -23,6 +23,15 @@
       "noDsn": "O Dice So Nice não está ativo.",
       "updateDsn": "Dados do Reinado da Draconisa: atualize o Dice So Nice (versão 6 ou mais recente)."
     },
-    "colorset": "Reinado da Draconisa (transparente)"
+    "colorset": "Reinado da Draconisa (transparente)",
+    "settings": {
+      "sounds": {
+        "name": "Sons dos efeitos de dualidade",
+        "hint": "Toca um som quando o dado de Esperança ou o de Medo vence e brilha. Vale só para este navegador."
+      },
+      "volume": {
+        "name": "Volume dos sons dos dados"
+      }
+    }
   }
 }

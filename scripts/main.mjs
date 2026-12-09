@@ -22,6 +22,16 @@ Hooks.once("init", () => {
     type: DiceAssignmentApp,
     restricted: true,
   });
+  game.settings.register(MODULE_ID, "sounds", {
+    name: "DRC.settings.sounds.name",
+    hint: "DRC.settings.sounds.hint",
+    scope: "client", config: true, type: Boolean, default: true,
+  });
+  game.settings.register(MODULE_ID, "soundVolume", {
+    name: "DRC.settings.volume.name",
+    scope: "client", config: true, type: Number, default: 0.8,
+    range: { min: 0, max: 1, step: 0.05 },
+  });
   game.modules.get(MODULE_ID).api = { KITS, applyKit, removeKit, open: () => new DiceAssignmentApp().render(true) };
 });
 
@@ -110,14 +120,27 @@ function highlightDuality(roll) {
   const sys = (m) => m.material.userData.system;
   const pick = (test, value) => meshes.find((m) => test(sys(m)) && meshValue(m) === value)
     ?? meshes.find((m) => test(sys(m)));
-  if (roll.withHope || roll.isCritical) {
+  // Críticos não têm efeito; com Esperança brilha o dado de Esperança, com Medo o de Medo.
+  if (roll.isCritical) return;
+  if (roll.withHope) {
     const m = pick((s) => HOPE_SYSTEMS.has(s) && s !== FEAR_SYSTEM, hopeV);
-    if (m) boostMesh(m);
+    if (m) { boostMesh(m); playSound(m.material.userData.drcFx); }
   }
   if (roll.withFear) {
     const m = pick((s) => s === FEAR_SYSTEM, fearV);
-    if (m) boostMesh(m);
+    if (m) { boostMesh(m); playSound("medo"); }
   }
+}
+
+/** Som do efeito, se o usuário deixou ligado. */
+function playSound(name) {
+  if (!name || !game.settings.get(MODULE_ID, "sounds")) return;
+  const file = name === "draconisa" ? "medo" : name;
+  foundry.audio.AudioHelper.play({
+    src: `${MODULE_ROOT}assets/sounds/${file}.ogg`,
+    volume: game.settings.get(MODULE_ID, "soundVolume"),
+    autoplay: true, loop: false,
+  }, false);
 }
 
 Hooks.on("diceSoNiceRollComplete", (messageId) => {

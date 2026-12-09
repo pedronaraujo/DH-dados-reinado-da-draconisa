@@ -23,6 +23,15 @@
       "noDsn": "Dice So Nice is not active.",
       "updateDsn": "Reinado da Draconisa Dice: update Dice So Nice (version 6 or later)."
     },
-    "colorset": "Reinado da Draconisa (transparent)"
+    "colorset": "Reinado da Draconisa (transparent)",
+    "settings": {
+      "sounds": {
+        "name": "Duality effect sounds",
+        "hint": "Plays a sound when the Hope or Fear die wins and glows. Applies to this browser only."
+      },
+      "volume": {
+        "name": "Dice sound volume"
+      }
+    }
   }
 }
