@@ -32,6 +32,12 @@ Como GM, abra **Configurações → Configurar módulos → Dados do Reinado da 
 
 Os botões coloridos jogam uma prévia de cada conjunto só para você. Para desfazer, escolha "Padrão do Dice So Nice" ou clique na seta: o usuário volta à aparência que tinha antes.
 
+## Efeitos da dualidade
+
+Num teste de dualidade, quando sai **com Esperança** (sucesso ou falha), o d12 de Esperança brilha forte no tema do conjunto. Quando sai **com Medo**, o Olhar da Draconisa dilata a pupila, acende em verde e solta uma baforada. Críticos não têm efeito. Todos na mesa veem.
+
+Cada efeito tem um som. Cada pessoa pode desligar os sons ou ajustar o volume em **Configurações → Configurar módulos**.
+
 Os conjuntos também aparecem na janela do Dice So Nice de cada jogador, no grupo **Reinado da Draconisa**.
 
 Criado por Pedro Tostes.
