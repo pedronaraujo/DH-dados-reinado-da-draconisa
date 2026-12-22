@@ -24,6 +24,7 @@
         </td>
         <td>
           {{#if current}}
+          <button type="button" class="drc-reapply" data-action="reapply" data-user="{{id}}" data-tooltip="{{localize 'DRC.app.reapply'}}"><i class="fa-solid fa-arrows-rotate"></i></button>
           <button type="button" class="drc-remove" data-action="remove" data-user="{{id}}" data-tooltip="{{localize 'DRC.app.remove'}}"><i class="fa-solid fa-rotate-left"></i></button>
           {{/if}}
         </td>
@@ -31,5 +32,8 @@
       {{/each}}
     </tbody>
   </table>
+  {{#if anyKit}}
+  <button type="button" class="drc-reapply-all" data-action="reapply"><i class="fa-solid fa-arrows-rotate"></i> {{localize "DRC.app.reapplyAll"}}</button>
+  {{/if}}
   <p class="drc-note">{{localize "DRC.app.note"}}</p>
 </section>

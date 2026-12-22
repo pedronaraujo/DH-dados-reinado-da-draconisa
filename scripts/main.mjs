@@ -86,7 +86,7 @@ export async function registerDice(dice3d) {
     const system = new DiceSystem(sys.id, sys.name, "default", "Reinado da Draconisa");
     system.registerProcessMaterialCallback((type, material) => prepareMaterial(sys.fx, type, material));
     system.registerBeforeShaderCompileCallback((shader, material) => injectShader(shader, material));
-    system.on(DiceSystem.DICE_EVENT_TYPE.SPAWN, ({ dice }) => onSpawn(dice));
+    system.on(DiceSystem.DICE_EVENT_TYPE.SPAWN, ({ dice }) => { onSpawn(dice); dropGlobalEffects(dice); });
     dice3d.addSystem(system, "default");
     for (const [type, faces] of Object.entries(FACES)) {
       const special = sys.special[type] ?? {};
@@ -102,6 +102,17 @@ export async function registerDice(dice3d) {
 }
 
 /**
+ * Os efeitos "para todos" do mestre se somam aos de cada jogador no Dice So Nice.
+ * Nos dados dos conjuntos valem só os efeitos do próprio conjunto.
+ */
+function dropGlobalEffects(mesh) {
+  if (!Array.isArray(mesh?.specialEffects)) return;
+  mesh.specialEffects = mesh.specialEffects.filter((e) => !e?.options?.isGlobal || String(e.specialEffect).startsWith("Drc"));
+}
+/** No modo automático quem dispara é o fim da rolagem; a lista do Dice So Nice não pode repetir o efeito. */
+const firedByHook = () => game.settings.get(MODULE_ID, "effectsMode") === "auto";
+
+/**
  * Efeitos na lista de Efeitos Especiais do Dice So Nice, para quem prefere
  * configurar ali (gatilhos "Duality · Com Esperança / Com Medo / Crítico").
  */
@@ -111,6 +122,7 @@ function registerSfx(dice3d, DiceSFX) {
     static specialEffectName = "DRC.sfx.glow";
     static PLAY_ONLY_ONCE_PER_MESH = true;
     async play() {
+      if (firedByHook()) return false;
       const m = this.dicemesh;
       const fx = m?.material?.userData?.drcFx;
       if (!fx) return false;
@@ -129,6 +141,7 @@ function registerSfx(dice3d, DiceSFX) {
     static specialEffectName = "DRC.sfx.critical";
     static PLAY_ONLY_ONCE_PER_MESH = true;
     async play() {
+      if (firedByHook()) return false;
       const pair = criticalPair(this.dicemesh);
       if (!pair) return false;
       runCritical(pair.fx, pair.hope, pair.fear);
@@ -140,6 +153,7 @@ function registerSfx(dice3d, DiceSFX) {
     static specialEffectName = "DRC.sfx.shadow";
     static PLAY_ONLY_ONCE_PER_MESH = true;
     async play() {
+      if (firedByHook()) return false;
       if (!isDraconisaD20(this.dicemesh)) return false;
       dragonCritical(this.dicemesh);
     }
@@ -296,4 +310,4 @@ Hooks.on("diceSoNiceRollComplete", (messageId) => {
   if (roll) highlightDuality(roll);
 });
 
-export const _test = { highlightDuality, dualityMeshes, meshValue, runCritical, runDuality };
+export const _test = { highlightDuality, dualityMeshes, meshValue, runCritical, runDuality, dropGlobalEffects };

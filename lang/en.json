@@ -3,25 +3,28 @@
     "menu": {
       "name": "Dice sets",
       "label": "Assign dice sets",
-      "hint": "Choose the Reinado da Draconisa dice set of each player and of the GM."
+      "hint": "Choose the Reinado da Draconisa dice, effects and sounds for each player and the GM."
     },
     "app": {
       "title": "Reinado da Draconisa Dice",
-      "intro": "Pick a set for each user. Regular dice and the Hope die use the set; the Fear die is always the Olhar da Draconisa one. Click a set to roll a preview only you can see.",
+      "intro": "Pick a set for each user. It replaces the dice, effects and sounds for Hope, Fear and critical rolls that the user had in Dice So Nice; the Fear die is always the Draconisa's Gaze. Click a set to roll a preview only you can see.",
       "user": "User",
       "set": "Set",
       "none": "— Dice So Nice default —",
-      "remove": "Restore previous appearance",
+      "remove": "Restore previous dice and effects",
       "preview": "Roll a preview",
       "gm": "Game Master",
       "player": "Player",
-      "note": "Changes apply from the next roll. If the user set different dice for a specific type (for example only the d20) in Dice So Nice, that setting still applies to that type."
+      "note": "The change applies from the next roll. If the player changes something in Dice So Nice later, use Reapply to go back to the set. Removing the set restores the dice and effects they had before.",
+      "reapply": "Reapply the set",
+      "reapplyAll": "Reapply everyone's sets"
     },
     "notify": {
-      "applied": "{user} now uses the {kit} set.",
-      "removed": "{user} is back to their previous dice appearance.",
+      "applied": "{user} now uses the {kit} set, with its effects and sounds.",
+      "removed": "{user} is back to their previous dice and effects.",
       "noDsn": "Dice So Nice is not active.",
-      "updateDsn": "Reinado da Draconisa Dice: update Dice So Nice (version 6 or later)."
+      "updateDsn": "Reinado da Draconisa Dice: update Dice So Nice (version 6 or later).",
+      "reapplied": "Sets reapplied: {users}."
     },
     "colorset": "Reinado da Draconisa (transparent)",
     "settings": {
