@@ -49,13 +49,16 @@ export const KITS = {
   draconisa: { label: "Olhar da Draconisa (Mestre)", kind: "gm", global: "drc-draconisa", hope: null, fear: "drc-draconisa" },
 };
 
-/** Paleta e cor dos brilhos nos números, por efeito. */
+/**
+ * Por efeito: cor dos brilhos nos números e acabamento deles
+ * (label = metal, luz própria, sombra em volta, altura do relevo).
+ */
 export const FX_STYLE = {
-  vidente: { sparkle: [0, 0, 0] },
-  elixir: { sparkle: [0, 0, 0] },
-  mana: { sparkle: [0.7, 0.9, 1.0] },
-  vento: { sparkle: [1.0, 0.3, 0.3] },
-  draconisa: { sparkle: [1.0, 0.75, 0.25] },
+  vidente: { sparkle: [0, 0, 0], label: [0.6, 0.45, 0.6, 0.9] },
+  elixir: { sparkle: [0, 0, 0], label: [0.1, 0.35, 0.6, 1.1] },
+  mana: { sparkle: [0.7, 0.9, 1.0], label: [0.1, 0.45, 0.55, 0.8] },
+  vento: { sparkle: [1.0, 0.3, 0.3], label: [0.55, 0.3, 0.6, 0.9] },
+  draconisa: { sparkle: [1.0, 0.75, 0.25], label: [0.8, 0.6, 0.7, 1.2] },
 };
 
 /** Raio da geometria padrão do Dice So Nice por forma (medido; corrigido ao surgir o dado). */

@@ -52,3 +52,9 @@ Cada efeito tem um som. Cada pessoa pode desligar os sons ou ajustar o volume em
 Os conjuntos também aparecem na janela do Dice So Nice de cada jogador, no grupo **Reinado da Draconisa**.
 
 Criado por Pedro Tostes.
+
+## Versão 2
+
+Os cinco conjuntos foram redesenhados: a luz refrata nas faces reais de cada dado, os efeitos têm volume e os números ficaram em relevo, em 512 px.
+
+Fontes dos números (licença SIL Open Font License): Cinzel (Vidente das Estrelas), Gloock (Elixir de Seivarina), Caudex (Surto de Mana), Libre Bodoni (Corte de Vento) e Pirata One (Olhar da Draconisa).

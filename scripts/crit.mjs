@@ -7,7 +7,8 @@
 // O Dice So Nice não expõe o three.js; os objetos do efeito são montados com os
 // construtores dos próprios dados (Mesh, BufferGeometry, material) e shaders próprios.
 
-import { ownMaterial, newCrit } from "./shader.mjs";
+import { ownMaterial, cloneMaterial } from "./shader.mjs";
+import { GLSL } from "./glsl.mjs";
 
 const ADDITIVE = 2, DOUBLE_SIDE = 2;
 
@@ -28,7 +29,7 @@ const FS_BEAM = `uniform float t;uniform float pr;uniform float th;uniform float
 ${LIB}
 void main(){float x=vUv.x,y=vUv.y-.5;float head=pr;if(x>head)discard;float tail=smoothstep(head-.9,head,x);
 float w=.5*(.35+.65*smoothstep(0.,1.,x/max(head,.001)));float core=smoothstep(.09*w,0.,abs(y));float glow=smoothstep(.5*w,0.,abs(y));vec3 c;
-if(th<.5){float st=step(.93,h2(floor(vec2(x*160.,y*40.)+floor(t*20.))));c=vec3(.75,.85,1.)*core*2.+vec3(.25,.35,1.)*glow*.8+vec3(1.)*st*glow*2.;}
+if(th<.5){vec2 g=vec2(x*46.-t*3.,y*12.);float st=step(.90,h2(floor(g)))*smoothstep(.34,.0,length((fract(g)-.5)*vec2(1.,1.)))*(.5+.5*sin(t*9.+x*60.));c=vec3(.75,.85,1.)*core*2.+vec3(.25,.35,1.)*glow*.8+vec3(1.)*st*glow*2.;}
 else if(th<2.5){float ph=x*40.-t*28.;float y1=sin(ph)*.22*w,y2=sin(ph+3.14159)*.22*w;float s1=smoothstep(.09*w,0.,abs(y-y1)),s2=smoothstep(.09*w,0.,abs(y-y2));float tb=n2(vec2(x*30.-t*20.,y*12.));
 c=vec3(1.,.35,.03)*(s1*2.6+glow*.9*tb)+vec3(.1,.6,1.)*(s2*2.6+glow*.9*(1.-tb))+vec3(1.,.95,.9)*core*1.5+vec3(.8,.7,1.)*glow*.6;}
 else{c=vec3(1.)*core*2.4+vec3(.9,.03,.06)*smoothstep(.25*w,.03*w,abs(y))*1.6+vec3(.6,.0,.0)*glow*.5;}
@@ -56,25 +57,21 @@ float fr=pow(1.-abs(dot(normalize(vN),normalize(vV))),1.6);
 vec3 deep=mix(vec3(.55,.25,.02),vec3(.95,.6,.1),n(P*2.5+vec3(0.,t*.6*(1.-hard),0.)));
 vec3 c=deep*(.55+.45*edge)+vec3(1.,.85,.45)*fr*1.1;
 c+=vec3(1.,.8,.35)*(1.-hard)*.35*max(0.,sin(upv*22.-t*8.+n(P*3.)*4.));
-c+=vec3(1.,.95,.7)*step(.965,h(floor(P*18.)))*.6;
+c+=vec3(1.,.95,.7)*step(.93,h(floor(P*13.)))*smoothstep(.34,.08,length(fract(P*13.)-.5))*.8;
 float sp=pow(max(dot(reflect(-normalize(vec3(.4,.8,.6)),normalize(vN)),normalize(vV)),0.),80.);c+=vec3(1.)*sp*(1.+hard*2.5);
 float sp2=pow(max(dot(reflect(-normalize(vec3(-.6,.4,.7)),normalize(vN)),normalize(vV)),0.),25.);c+=vec3(1.,.9,.6)*sp2*.4*(.4+hard);
 gl_FragColor=vec4(c,.78+fr*.2);}`;
 
-// Olho solto (Surto de Mana): o mesmo olho do Olhar da Draconisa, desenhado na superfície de uma esfera.
-const FS_EYE = `uniform float t;varying vec3 vP;varying vec3 vN;varying vec3 vV;varying vec3 vC;varying vec3 vU;
-${LIB}
-void main(){vec3 nn=normalize(vP);vec3 g=normalize(normalize(vC)+vec3(.25*sin(t*.7),.18*sin(t*1.1+1.),.15*sin(t*.5)));
-vec3 up=normalize(vU);vec3 xa=normalize(cross(up,g));vec3 ya=cross(g,xa);float lx=dot(nn,xa),ly=dot(nn,ya),lz=dot(nn,g);float ang=acos(clamp(lz,-1.,1.));
-float dil=.07+.05*smoothstep(.3,1.,sin(t*.8)*.5+.5);float pupil=smoothstep(dil,dil*.6,abs(lx)/(1.-.6*ly*ly+.001))*smoothstep(.95,.7,abs(ly))*step(0.,lz);
-vec3 sp=nn*22.;vec3 ci=floor(sp);float md=9.;for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)for(int k=-1;k<=1;k++){vec3 o=vec3(i,j,k);vec3 r=o+vec3(h(ci+o),h(ci+o+2.),h(ci+o+5.))-fract(sp);md=min(md,dot(r,r));}
-float scl=smoothstep(.0,.5,md);float glowTop=smoothstep(.05,.75,ly)*smoothstep(1.5,.3,ang);
-vec3 iris=mix(vec3(.0,.05,.03),vec3(.02,.45,.2),smoothstep(1.9,.4,ang));iris=mix(iris,vec3(.35,1.,.55),clamp(glowTop*1.1,0.,1.));
-float streak=.5+.5*sin(atan(ly,lx)*60.+n(nn*6.)*4.);iris*=(.25+.75*smoothstep(-.95,.15,ly))*(.35+.65*smoothstep(1.65,.7,ang));iris*=1.-.6*streak*smoothstep(.1,-.8,ly)*smoothstep(.3,1.3,ang);iris+=vec3(.2,.9,.45)*glowTop*.45;
-iris*=.88+.22*(1.-scl);vec3 c=iris*(1.-pupil*.95)*1.15;
-float fr=pow(1.-max(dot(normalize(vN),normalize(vV)),0.),2.);c+=vec3(.3,1.,.5)*fr*.5;
-float spk=pow(max(dot(reflect(-normalize(vec3(.4,.8,.6)),normalize(vN)),normalize(vV)),0.),60.);c+=vec3(1.)*spk*1.2;
-gl_FragColor=vec4(c,1.);}`;
+// Olho solto (Surto de Mana): o mesmo olho do Olhar da Draconisa, na superfície de uma esfera.
+const VS_EYE = `varying vec3 vP;varying vec3 vC;varying vec3 vU;varying mat3 drcM;
+void main(){vP=position;mat4 im=inverse(modelMatrix);vC=(im*vec4(cameraPosition,1.)).xyz;
+vec3 cu=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);vU=normalize((im*vec4(cu,0.)).xyz);
+drcM=mat3(normalize(modelMatrix[0].xyz),normalize(modelMatrix[1].xyz),normalize(modelMatrix[2].xyz));gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
+const FS_EYE = `uniform float t;varying vec3 vP;varying vec3 vC;varying vec3 vU;varying mat3 drcM;
+const float boost=0.;vec4 uDrcPl[20];const float uDrcNp=0.;
+${GLSL.lib}${GLSL.draconisaLib}
+void main(){vec3 nn=normalize(vP);vec3 c=dragonEye(nn,normalize(vP-vC),normalize(vC),normalize(vU));
+c=mix(c,.6+.4*(1.-exp(-(c-.6)/.4)),step(.6,c));gl_FragColor=vec4(pow(max(c,vec3(0.)),vec3(1./2.2)),1.);}`;
 
 // Pó de estrelas: cada partícula é um quadradinho voltado para a câmera.
 const VS_DUST = `attribute vec3 aBase;attribute vec2 aCorner;attribute vec4 aSeed;uniform float k;uniform float R;uniform vec3 upW;
@@ -280,15 +277,13 @@ export function runCritical(fx, hope, fear) {
       coat.scale.setScalar(fear.scale.x * 1.2);
     } else if (fx === "mana") {
       eyeU = { t: u(0) };
-      eye = add(new K.Mesh(sphereGeo(K), shaderMat(K, VS_LIT, FS_EYE, eyeU, { depthTest: false })));
+      eye = add(new K.Mesh(sphereGeo(K), shaderMat(K, VS_EYE, FS_EYE, eyeU, { depthTest: false })));
       eye.visible = false; eye.renderOrder = 30;
       eye.scale.setScalar(R * 0.66);
     } else if (fx === "vento") {
       // Segunda metade: o mesmo dado, com material próprio e o lado oposto do corte.
       half = fear.clone();
-      const hm = fearMat.clone();
-      hm.userData = { ...fearMat.userData, drcCrit: newCrit() };
-      hm.onBeforeCompile = fearMat.onBeforeCompile; hm.customProgramCacheKey = fearMat.customProgramCacheKey; hm.mixer = fearMat.mixer;
+      const hm = cloneMaterial(fearMat);
       hm.side = DOUBLE_SIDE; fearMat.side = DOUBLE_SIDE;
       half.material = hm;
       fear.parent.add(half); objs.push(half);
