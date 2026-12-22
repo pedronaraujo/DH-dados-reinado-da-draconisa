@@ -7,7 +7,7 @@
 // O Dice So Nice não expõe o three.js; os objetos do efeito são montados com os
 // construtores dos próprios dados (Mesh, BufferGeometry, material) e shaders próprios.
 
-import { ownMaterial, newCrit } from "./shader.mjs";
+import { ownMaterial, cloneMaterial } from "./shader.mjs";
 import { GLSL } from "./glsl.mjs";
 
 const ADDITIVE = 2, DOUBLE_SIDE = 2;
@@ -29,7 +29,7 @@ const FS_BEAM = `uniform float t;uniform float pr;uniform float th;uniform float
 ${LIB}
 void main(){float x=vUv.x,y=vUv.y-.5;float head=pr;if(x>head)discard;float tail=smoothstep(head-.9,head,x);
 float w=.5*(.35+.65*smoothstep(0.,1.,x/max(head,.001)));float core=smoothstep(.09*w,0.,abs(y));float glow=smoothstep(.5*w,0.,abs(y));vec3 c;
-if(th<.5){float st=step(.93,h2(floor(vec2(x*160.,y*40.)+floor(t*20.))));c=vec3(.75,.85,1.)*core*2.+vec3(.25,.35,1.)*glow*.8+vec3(1.)*st*glow*2.;}
+if(th<.5){vec2 g=vec2(x*46.-t*3.,y*12.);float st=step(.90,h2(floor(g)))*smoothstep(.34,.0,length((fract(g)-.5)*vec2(1.,1.)))*(.5+.5*sin(t*9.+x*60.));c=vec3(.75,.85,1.)*core*2.+vec3(.25,.35,1.)*glow*.8+vec3(1.)*st*glow*2.;}
 else if(th<2.5){float ph=x*40.-t*28.;float y1=sin(ph)*.22*w,y2=sin(ph+3.14159)*.22*w;float s1=smoothstep(.09*w,0.,abs(y-y1)),s2=smoothstep(.09*w,0.,abs(y-y2));float tb=n2(vec2(x*30.-t*20.,y*12.));
 c=vec3(1.,.35,.03)*(s1*2.6+glow*.9*tb)+vec3(.1,.6,1.)*(s2*2.6+glow*.9*(1.-tb))+vec3(1.,.95,.9)*core*1.5+vec3(.8,.7,1.)*glow*.6;}
 else{c=vec3(1.)*core*2.4+vec3(.9,.03,.06)*smoothstep(.25*w,.03*w,abs(y))*1.6+vec3(.6,.0,.0)*glow*.5;}
@@ -57,7 +57,7 @@ float fr=pow(1.-abs(dot(normalize(vN),normalize(vV))),1.6);
 vec3 deep=mix(vec3(.55,.25,.02),vec3(.95,.6,.1),n(P*2.5+vec3(0.,t*.6*(1.-hard),0.)));
 vec3 c=deep*(.55+.45*edge)+vec3(1.,.85,.45)*fr*1.1;
 c+=vec3(1.,.8,.35)*(1.-hard)*.35*max(0.,sin(upv*22.-t*8.+n(P*3.)*4.));
-c+=vec3(1.,.95,.7)*step(.965,h(floor(P*18.)))*.6;
+c+=vec3(1.,.95,.7)*step(.93,h(floor(P*13.)))*smoothstep(.34,.08,length(fract(P*13.)-.5))*.8;
 float sp=pow(max(dot(reflect(-normalize(vec3(.4,.8,.6)),normalize(vN)),normalize(vV)),0.),80.);c+=vec3(1.)*sp*(1.+hard*2.5);
 float sp2=pow(max(dot(reflect(-normalize(vec3(-.6,.4,.7)),normalize(vN)),normalize(vV)),0.),25.);c+=vec3(1.,.9,.6)*sp2*.4*(.4+hard);
 gl_FragColor=vec4(c,.78+fr*.2);}`;
@@ -283,9 +283,7 @@ export function runCritical(fx, hope, fear) {
     } else if (fx === "vento") {
       // Segunda metade: o mesmo dado, com material próprio e o lado oposto do corte.
       half = fear.clone();
-      const hm = fearMat.clone();
-      hm.userData = { ...fearMat.userData, drcCrit: newCrit() };
-      hm.onBeforeCompile = fearMat.onBeforeCompile; hm.customProgramCacheKey = fearMat.customProgramCacheKey; hm.mixer = fearMat.mixer;
+      const hm = cloneMaterial(fearMat);
       hm.side = DOUBLE_SIDE; fearMat.side = DOUBLE_SIDE;
       half.material = hm;
       fear.parent.add(half); objs.push(half);

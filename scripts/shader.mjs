@@ -189,12 +189,21 @@ export function facePlanes(geo, count) {
   return (cache.drcPlanes = { count, list });
 }
 
+/** Uniform com os planos das faces. Refaz os vetores se o material tiver sido copiado como JSON. */
+function planesOf(ud) {
+  const old = ud.drcPlanes?.value;
+  if (typeof old?.[0]?.toArray !== "function") {
+    ud.drcPlanes = { value: Array.from({ length: 20 }, (_, i) => V4(old?.[i]?.x ?? 0, old?.[i]?.y ?? 1, old?.[i]?.z ?? 0, old?.[i]?.w ?? 1)) };
+  }
+  return ud.drcPlanes;
+}
+
 /** Prepara o material de um dado deste conjunto (chamado pelo Dice So Nice). */
 export function prepareMaterial(fx, type, material) {
   const shape = type === "d100" ? "d10" : type;
   material.userData.drcScale ??= { value: 1 / (SHAPE_RADIUS[shape] ?? 0.03) };
   material.userData.drcSpawn ??= { value: -100 };
-  material.userData.drcPlanes ??= { value: Array.from({ length: 20 }, () => V4(0, 1, 0, 1)) };
+  planesOf(material.userData);
   material.userData.drcNp ??= { value: 0 };
   material.userData.drcFaces = FACE_COUNT[shape] ?? 0;
   material.userData.drcFx = fx;
@@ -215,18 +224,17 @@ export function onSpawn(mesh) {
     if (r) m.userData.drcScale.value = 1 / r;
     if (r && m.userData.drcFaces) {
       const { list } = facePlanes(geo, m.userData.drcFaces);
-      list.forEach((q, i) => m.userData.drcPlanes.value[i].set(...q.m, q.w));
+      const planes = planesOf(m.userData).value;
+      list.forEach((q, i) => planes[i].set(...q.m, q.w));
       m.userData.drcNp.value = list.length;
     }
     m.userData.drcSpawn.value = game.dice3d.uniforms.time.value;
   }
 }
 
-/** Reescreve o shader do material (chamado pelo Dice So Nice antes de compilar). */
-export function injectShader(shader, material) {
+/** Liga ao programa os uniforms deste material. */
+function bindUniforms(U, material) {
   const fx = material.userData.drcFx;
-  if (!fx || !GLSL[fx]) return;
-  const U = shader.uniforms;
   U.uDrcTime = game.dice3d.uniforms.time;
   U.uDrcScale = material.userData.drcScale;
   U.uDrcSpawn = material.userData.drcSpawn;
@@ -239,12 +247,19 @@ export function injectShader(shader, material) {
   U.uDrcDissolve = ud.drcCrit.dissolve;
   U.uDrcFadeOut = ud.drcCrit.fadeOut;
   U.uDrcSparkle = { value: V(...FX_STYLE[fx].sparkle) };
-  U.uDrcPl = ud.drcPlanes; U.uDrcNp = ud.drcNp;
+  U.uDrcPl = planesOf(ud); U.uDrcNp = ud.drcNp;
   U.uDrcLab = { value: V4(...FX_STYLE[fx].label) };
   U.uDrcLin = { value: material.map?.colorSpace === "srgb" ? 1 : 0 };
   if (fx === "vidente") {
     Object.assign(U, constellationUniforms());
   }
+}
+
+/** Reescreve o shader do material (chamado pelo Dice So Nice antes de compilar). */
+export function injectShader(shader, material) {
+  const fx = material.userData.drcFx;
+  if (!fx || !GLSL[fx]) return;
+  bindUniforms(shader.uniforms, material);
   shader.vertexShader = VERT_PARS + shader.vertexShader.replace("#include <project_vertex>", VERT_MAIN);
   shader.fragmentShader = fragPars(fx) + shader.fragmentShader
     .replace("#include <map_pars_fragment>", FRAG_MAP)
@@ -264,17 +279,24 @@ export function newCrit() {
   };
 }
 
+/** Cópia do material de um dado, com uniforms próprios (corte, derretimento, brilho). */
+export function cloneMaterial(m, extra = {}) {
+  const c = m.clone();
+  c.userData = { ...m.userData, drcCrit: newCrit(), ...extra };
+  // O callback original pode estar preso ao material de origem: religa os uniforms ao da cópia.
+  c.onBeforeCompile = function (shader, renderer) {
+    m.onBeforeCompile.call(c, shader, renderer);
+    bindUniforms(shader.uniforms, c);
+  };
+  c.customProgramCacheKey = () => m.customProgramCacheKey();
+  c.mixer = m.mixer;
+  return c;
+}
+
 export function ownMaterial(mesh) {
   const m = mesh?.material;
   if (!m?.userData?.drcFx || Array.isArray(m)) return null;
-  if (!m.userData.drcOwn) {
-    const c = m.clone();
-    c.userData = { ...m.userData, drcOwn: true, drcBoost: { value: -100 }, drcCrit: newCrit() };
-    c.onBeforeCompile = m.onBeforeCompile;
-    c.customProgramCacheKey = m.customProgramCacheKey;
-    c.mixer = m.mixer;
-    mesh.material = c;
-  }
+  if (!m.userData.drcOwn) mesh.material = cloneMaterial(m, { drcOwn: true, drcBoost: { value: -100 } });
   return mesh.material;
 }
 
