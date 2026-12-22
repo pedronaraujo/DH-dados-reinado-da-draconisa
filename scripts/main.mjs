@@ -3,7 +3,7 @@
 import { MODULE_ID, SYSTEMS, KITS, FACES } from "./sets.mjs";
 import { prepareMaterial, injectShader, onSpawn, boostMesh } from "./shader.mjs";
 import { DiceAssignmentApp, applyKit, removeKit } from "./app.mjs";
-import { runCritical, clearCriticals } from "./crit.mjs";
+import { runCritical, clearCriticals, SOUND_DELAY } from "./crit.mjs";
 import { playDragonShadow } from "./shadow.mjs";
 
 /** Pasta em que o módulo é servido (funciona qualquer que seja o nome da pasta). */
@@ -125,7 +125,7 @@ function registerSfx(dice3d, DiceSFX) {
       const pair = criticalPair(this.dicemesh);
       if (!pair) return false;
       runCritical(pair.fx, pair.hope, pair.fear);
-      playSound(`crit_${pair.fx}`);
+      playCriticalSound(pair.fx);
     }
   }
   class DrcDragonShadow extends DiceSFX {
@@ -199,7 +199,7 @@ function highlightDuality(roll) {
     const fx = hope?.material.userData.drcFx;
     if (hope && fear && fx && fx !== "draconisa") {
       runCritical(fx, hope, fear);
-      playSound(`crit_${fx}`);
+      playCriticalSound(fx);
     }
     return;
   }
@@ -213,6 +213,9 @@ function highlightDuality(roll) {
     if (m) { boostMesh(m); playSound("medo"); }
   }
 }
+
+/** O golpe só acerta depois da preparação: o som espera para cair junto com ele. */
+function playCriticalSound(fx) { setTimeout(() => playSound(`crit_${fx}`), (SOUND_DELAY[fx] ?? 0) * 1000); }
 
 /** Som do efeito, se o usuário deixou ligado. */
 function playSound(name) {

@@ -222,11 +222,12 @@ vec3 gazeAt(float k){vec3 q=h3(vec3(k,3.,9.))-.5;return q*vec3(.62,.46,.62);}
 // Olho: globo de raio R; devolve a cor e o quanto é olho.
 vec3 dragonEye(vec3 nn,vec3 rd,vec3 toC,vec3 U){
 float gt=t*.55,gk=floor(gt),gf=smoothstep(.0,.16,fract(gt));vec3 ga=mix(gazeAt(gk-1.),gazeAt(gk),gf)*(1.-boost);
+ga*=1.-drunk;vec3 sU=normalize(U-toC*dot(U,toC)),sX=cross(sU,toC);ga+=drunk*(sX*(.36*cos(t*2.1)+.08*sin(t*5.3))+sU*(.20*sin(t*2.1)-.06));
 vec3 g=normalize(toC+ga+vec3(.05*sin(t*.9),.04*sin(t*1.3+1.),.04*sin(t*.6)));
 vec3 xa=normalize(cross(U,g)),ya=cross(g,xa);float lx=dot(nn,xa),ly=dot(nn,ya),lz=dot(nn,g);float ang=acos(clamp(lz,-1.,1.));
 // Íris atrás da córnea: o raio entra e encontra um disco mais fundo (profundidade real)
-vec3 ri=refract(rd,nn,.78);float pd=.66;float s=(pd-lz)/min(dot(ri,g),-.12);vec3 ip=nn+ri*max(s,0.);vec2 q=vec2(dot(ip,xa),dot(ip,ya))/.80;float rr=length(q),an=atan(q.y,q.x);
-float dil=.105+.045*sin(t*.8)+.02*sin(t*2.3)+boost*.34;float lens=1.-q.y*q.y/.80;float px=abs(q.x)-dil*max(lens,0.);float pup=smoothstep(.028,-.022,px)*step(0.,lens);
+vec3 ri=refract(rd,nn,.78);float pd=.66;float s=(pd-lz)/min(dot(ri,g),-.12);vec3 ip=nn+ri*max(s,0.);vec2 q=vec2(dot(ip,xa),dot(ip,ya))/.80;q+=drunk*.045*vec2(sin(q.y*6.+t*3.1),cos(q.x*6.+t*2.6));float rr=length(q),an=atan(q.y,q.x);
+float dil=.105+.045*sin(t*.8)+.02*sin(t*2.3)+boost*.34+drunk*(.13+.07*sin(t*1.7));float lens=1.-q.y*q.y/.80;float px=abs(q.x)-dil*max(lens,0.);float pup=smoothstep(.028,-.022,px)*step(0.,lens);
 vec2 cd=q/max(rr,.001);float fb=n(vec3(cd*9.,rr*2.2+3.)),fc=n(vec3(cd*24.,rr*3.5)),fd=n(vec3(cd*4.,rr*5.-1.));
 float fib=.42+.75*pow(1.-abs(2.*fb-1.),1.6)*.8+.55*pow(fc,2.);
 vec3 ic=mix(vec3(.35,.85,.03),vec3(.02,.72,.16),smoothstep(.10,.55,rr));ic=mix(ic,vec3(.004,.20,.075),smoothstep(.5,.98,rr));
@@ -239,26 +240,44 @@ vec3 c=mix(ic*1.25,vec3(.001,.004,.002)+vec3(.01,.16,.03)*boost*.25,pup);
 // Pálpebra de escamas em volta, e um piscar de vez em quando
 float bt=mod(t,6.7);float bl=(smoothstep(0.,.09,bt)-smoothstep(.13,.30,bt))*(1.-boost);float lid=smoothstep(.97,1.07,rr);
 float open=mix(1.05,-.05,bl);lid=max(lid,smoothstep(open-.02,open+.03,abs(q.y+.0)+q.x*q.x*.22*(1.-bl)));
+if(drunk>.0){float hv=mix(1.2,.30+.15*sin(t*.83)+.08*sin(t*2.3),drunk);lid=max(lid,smoothstep(hv-.02,hv+.035,q.y+.16*q.x));float lo=mix(1.2,.66,drunk);lid=max(lid,smoothstep(lo-.02,lo+.04,-q.y+.10*q.x*q.x));}
 if(lid>.002){vec3 sc=scales(nn*7.5);float bump=smoothstep(.0,.20,sc.y);vec3 cc=mix(vec3(.001,.020,.010),mix(vec3(.004,.085,.035),vec3(.012,.17,.05),sc.z),bump*(1.-sc.x*.65));
-vec3 bn=normalize(nn+(h3(vec3(sc.z*91.,2.,5.))-.5)*.45);cc+=envO(reflect(rd,bn))*vec3(.10,.24,.13)*bump*.55;cc*=.55+.7*smoothstep(-.6,.8,ly);cc*=1.-.6*exp(-max(rr-1.,0.)*9.)*(1.-bl);c=mix(c,cc,lid);}
-// Película úmida
+vec3 bn=normalize(nn+(h3(vec3(sc.z*91.,2.,5.))-.5)*.45);cc+=envO(reflect(rd,bn))*vec3(.10,.24,.13)*bump*.55;cc*=.55+.7*smoothstep(-.6,.8,ly);cc+=drunk*vec3(.55,.05,.06)*smoothstep(1.35,.55,rr)*(.35+.65*bump);cc*=1.-.6*exp(-max(rr-1.,0.)*9.)*(1.-bl);c=mix(c,cc,lid);}
+// Película úmida 
 float wet=.03+.97*pow(1.-sat(-dot(rd,nn)),5.);c+=envO(reflect(rd,nn))*(wet+.05)*(1.-lid*.75);
 return c;}
 `,
+// Só no dado de Medo (usa os uniforms do material); o olho solto do Surto de Mana não precisa disto.
+draconisaDrink: /* glsl */`
+// Seivarina servida dentro do dado de Medo; te = distância até o olho (que boia lá dentro).
+float drinkLv(vec3 p,vec3 S,vec3 T){float x=dot(p,S),z=dot(p,T),k=uDrcDrink.z;return mix(-1.12,.60,uDrcDrink.x)+k*(.62*x*sin(t*4.1)+.10*sin(x*7.+t*8.)+.07*sin(z*8.-t*6.3))+.010*sin(t*3.+x*11.+z*7.);}
+vec3 drink(vec3 P,vec3 rd,vec3 G,float te,vec3 back){vec3 S=normalize(cross(G,vec3(.3,.1,.9))),T=cross(G,S);float t0,t1;vec3 a,b;if(!slab(P,rd,.93,t0,t1,a,b)||t1<0.)return back;
+t0=max(t0,0.);float te2=min(t1,te);float ey=te<8.?1.:0.;if(te2<=t0)te2=t0+.02;float st=(te2-t0)/15.;vec3 acc=vec3(0.);float tr=1.,prev=0.;bool was=false;
+for(int k=0;k<16;k++){float tk=t0+st*float(k);vec3 p=P+rd*tk;float gap=drinkLv(p,S,T)-dot(p,G);bool liq=gap>0.;float ds=k==0?0.:st;
+if(k==0){acc+=vec3(1.,.55,.08)*exp(-abs(gap)*48.)*.75;float fo=smoothstep(.13,.0,gap)*step(0.,gap);acc+=vec3(1.,.74,.34)*fo*(.35+.65*n(p*22.+t*.7))*.55;}
+if(liq!=was&&k>0){float f=.25;acc+=tr*vec3(1.,.55,.10)*(.20+.55*smoothstep(.12,0.,edge(p,vec3(0.),.93)));tr*=.86;ds=st*.5;}
+was=liq;prev=gap;if(!liq)continue;
+vec3 q=p*1.9-G*t*.12;vec3 w=vec3(n(q+t*.24),n(q+4.+t*.1),n(q-7.-t*.18));float m=n(q*1.15+w*2.7);float v=pow(1.-abs(2.*m-1.),5.);float veil=smoothstep(.35,.72,w.x*.6+m*.4);
+vec3 c=mix(vec3(1.,.30,.010),vec3(.55,.09,.001),sat((tk-t0)*1.6))*(.35+1.05*veil)+vec3(1.,.44,.03)*v*1.2;
+vec3 bg=(p-G*t*.55)*5.2;vec3 id=floor(bg);vec3 rr=h3(id+2.);if(rr.x<.26){vec3 bc=fract(bg)-.5-(rr.yzx-.5)*.45;float bd=length(bc),br=.10+.15*rr.y;c+=vec3(1.,.74,.30)*smoothstep(br,br*.72,bd)*smoothstep(br*.35,br*.95,bd)*3.2+vec3(5.)*smoothstep(.055,0.,length(bc-G*br*.5+S*br*.3));}
+acc+=tr*c*ds*mix(1.75,.40,ey);tr*=exp(-ds*mix(1.55,.75,ey));}
+return acc+tr*back*mix(vec3(1.),vec3(1.45,1.22,.72),ey*sat(uDrcDrink.x*2.));}
+`,
 draconisa: /* glsl */`
-vec3 rd=refract(D,N,1./1.12);float R=.66;float b=dot(P,rd),cc=dot(P,P)-R*R,h2=b*b-cc;if(noeye>.5)h2=-1.;
+vec3 rd=refract(D,N,1./1.12);float R=.66;float fill=uDrcDrink.x;vec3 Pe=P-normalize(U+W*.35)*uDrcDrink.w;float b=dot(Pe,rd),cc=dot(Pe,Pe)-R*R,h2=b*b-cc;if(noeye>.5)h2=-1.;
 vec3 rg=refract(D,N,1./1.5);float t0,t1;vec3 n0,n1;slab(P,rg,1.,t0,t1,n0,n1);t1=max(t1,.02);
 vec3 ln;vec3 g=gem(P,D,N,1.55,.03,ln);
 // Esmeralda: verde que se aprofunda com a espessura, com inclusões
 float jar=fbm2(P*2.1+rg*.35);vec3 em=mix(vec3(.0,.030,.009),vec3(.0,.120,.032),smoothstep(.3,.75,jar));
 vec3 gm=em*(.55+.35*exp(-t1))+g*vec3(.02,.50,.11)*.32+ln*vec3(.02,.55,.12)*.20;float a=.78;
-if(h2>0.){float tt=-b-sqrt(h2);vec3 nn=normalize(P+rd*tt);vec3 e=dragonEye(nn,rd,normalize(C),normalize(U));
+if(h2>0.){float tt=-b-sqrt(h2);vec3 nn=normalize(Pe+rd*tt);vec3 e=dragonEye(nn,rd,normalize(C),normalize(U));if(fill>0.)gm=mix(gm,vec3(.02,.05,.03)+g*vec3(.10,.22,.13),.7*sat(fill*4.));
 float ed=smoothstep(.0,.05,h2);float th=sat(tt*1.1);e=mix(e,e*vec3(.45,1.,.55)+em*.35,th*.45);
 gm=mix(gm,e+ln*vec3(.02,.30,.08)*.18+g*vec3(.02,.16,.06)*.3,ed);a=mix(a,1.,ed);}
 col=gm;
+if(fill>0.)col=drink(P,rd,normalize(U+W*.35),h2>0.?max(-b-sqrt(h2),0.):9.,col);
 // Purpurina verde em profundidade e na superfície
 vec3 gl=vec3(0.);for(int k=0;k<4;k++){float fk=float(k);vec3 q=P+rg*(.03+fk*.085);vec4 e=flakes(q+fk*3.1,D,15.+fk*3.,.20);gl+=mix(vec3(.10,1.,.28),vec3(.62,1.,.12),e.y)*e.a*(1.05-fk*.18);}
-vec4 e2=flakes(P,D,30.,.18);gl+=mix(vec3(.25,1.,.45),vec3(.75,1.,.35),e2.y)*e2.a*.85;col+=gl*2.2;
+vec4 e2=flakes(P,D,30.,.18);gl+=mix(vec3(.25,1.,.45),vec3(.75,1.,.35),e2.y)*e2.a*.85;col+=gl*2.2*(1.-.8*sat(fill*3.));
 if(boost>.01){float br=0.;for(int k=0;k<9;k++){vec3 q=P+rd*(.05+float(k)*.09);if(length(q)>1.)break;vec3 qq=q*2.2-W*t*2.;br+=smoothstep(.5,.85,n(qq+vec3(n(qq+t),n(qq-3.),0.)*2.))*(1.-length(q));}col+=vec3(.14,1.,.10)*br*br*.16*boost;}
 float F=fres(D,N);float fr2=pow(1.-sat(-dot(D,N)),2.);vec3 rb=mix(vec3(.02,.55,.20),mix(vec3(.45,1.,.08),vec3(.02,.70,.55),.5+.5*sin(fr2*7.+t*.4)),.5+.5*sin(dot(N,vec3(4.,7.,3.))+t*.3));
 col+=rb*fr2*fr2*.35+envO(reflect(D,N))*(F*1.1+.05);
@@ -267,5 +286,18 @@ if(coat>0.){float upv=dot(normalize(P),W);float front=1.-2.3*coat;float drip=(n(
 vec3 resin=mix(vec3(1.,.48,.025),vec3(.63,.17,.003),n(P*3.+vec3(0.,t*.8*(1.-hard),0.)));resin+=vec3(1.,.78,.33)*pow(fr2,1.2)*.8+envO(reflect(D,N))*.12;
 resin=mix(resin,resin*.5+col*.4,hard);col=mix(col,resin,cov*.88);a=max(a,cov);}
 return vec4(col,max(a,.55+fr2*.4));
+`,
+
+// Face interna do dado cortado: esmeralda maciça e o olho partido ao meio.
+draconisaCut: /* glsl */`
+vec4 drcSection(vec3 X,vec3 D,vec3 N){float r=length(X);vec3 Y=normalize(cross(N,vec3(.31,.8,.2))),Z=cross(N,Y);vec2 q=vec2(dot(X,Y),dot(X,Z));float a=atan(q.y,q.x);
+vec3 c=mix(vec3(.0,.07,.022),vec3(.005,.24,.07),fbm2(X*3.2))*(.7+.5*n(X*9.));c+=vec3(.2,1.,.35)*flakes(X,D,16.,.2).a*.8;
+float e=edge(X,N,1.);c+=vec3(.05,.6,.2)*exp(-e*16.)*.8;
+if(r<.66){float k=r/.66;float fib=pow(1.-abs(2.*n(vec3(cos(a)*7.,sin(a)*7.,k*2.))-1.),2.);
+vec3 gel=mix(vec3(.10,.95,.16),vec3(.01,.30,.10),smoothstep(.05,.85,k))*(.55+.75*fib);gel+=vec3(.75,1.,.15)*exp(-k*k*9.)*.7;
+gel=mix(gel,vec3(.004,.02,.01),smoothstep(.10,.045,abs(q.x)/(1.02-k*.9+.02))*step(k,.92)*.92);
+gel=mix(gel,vec3(.35,.72,.36),smoothstep(.86,.90,k)*smoothstep(1.,.965,k)*.75);gel*=1.-.6*smoothstep(.965,1.,k);c=gel;}
+c+=envO(reflect(D,N))*(fres(D,N)+.09);c+=(vec3(1.3,1.1,1.1)*exp(-e*34.)+vec3(1.2,.05,.05)*exp(-e*7.)+vec3(.5,.02,.03))*uDrcHeat;
+return vec4(c,1.);}
 `,
 };

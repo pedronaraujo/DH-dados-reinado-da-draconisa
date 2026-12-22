@@ -76,7 +76,8 @@ uniform float uDrcTime; uniform float uDrcSpawn; uniform float uDrcBoostT; unifo
 uniform vec4 uDrcPl[20]; uniform float uDrcNp; uniform vec4 uDrcLab;
 varying vec3 drcP; varying vec3 drcC; varying vec3 drcU; varying vec3 drcNo; varying mat3 drcM;
 uniform vec4 uDrcClip; uniform float uDrcMelt; uniform float uDrcCoat; uniform float uDrcHard; uniform float uDrcNoEye; uniform float uDrcLabFade; uniform float uDrcDissolve; uniform float uDrcFadeOut;
-float t; float amp; float boost; float melt; float coat; float hard; float noeye;
+uniform vec4 uDrcDir; uniform float uDrcHold; uniform float uDrcHeat; uniform vec4 uDrcDrink;
+float drunk; float t; float amp; float boost; float melt; float coat; float hard; float noeye;
 `;
   let own = GLSL[LIBS[fx]] ?? "";
   if (fx === "vidente") {
@@ -88,7 +89,7 @@ uniform float CO[${c.edges.length}]; uniform float CPO[${c.pts.length}];
 #define NE ${c.edges.length}
 `;
   }
-  return s + GLSL.lib + own + `
+  return s + GLSL.lib + own + (fx === "draconisa" ? GLSL.draconisaDrink + GLSL.draconisaCut : "vec4 drcSection(vec3 X, vec3 D, vec3 N) { return vec4(0.05, 0.05, 0.06, 1.0) + vec4(envO(reflect(D, N)) * 0.1, 0.0); }") + `
 vec4 drcFx(vec3 P, vec3 D, vec3 C, vec3 U, vec3 N, vec3 W) {
 vec3 col = vec3(0.0);
 ${GLSL[fx]}
@@ -120,10 +121,23 @@ vec4 drcLab = vec4(0.0); vec2 drcG = vec2(0.0); float drcHalo = 0.0;
 `;
 const FRAG_END = `
 {
-  if (uDrcClip.w != 0.0 && dot(drcP, uDrcClip.xyz) * uDrcClip.w < 0.0) discard;
-  t = uDrcTime; melt = uDrcMelt; coat = uDrcCoat; hard = uDrcHard; noeye = uDrcNoEye;
+  bool drcCap = false; vec3 drcX0 = vec3(0.0);
+  if (uDrcClip.w != 0.0) {
+    // O three.js inverte gl_FrontFacing no passe das faces de trás: decide pela normal.
+    if (dot(drcNo, drcP - drcC) > 0.0) {
+      // Interior do dado cortado: o olhar entra pelo lado que falta e encontra o plano do corte.
+      vec3 d0 = normalize(drcP - drcC); float s0 = dot(drcC, uDrcClip.xyz) * uDrcClip.w, q0 = dot(d0, uDrcClip.xyz) * uDrcClip.w;
+      if (s0 >= 0.0 || q0 <= 0.0) discard;
+      float t0, t1; vec3 a0, b0; float tc = -s0 / q0;
+      vec3 xc = drcC + d0 * tc;
+      if (!slab(xc, d0, 1.0, t0, t1, a0, b0) || t0 > 0.0 || t1 < 0.0) discard;
+      drcCap = true; drcX0 = xc;
+    } else if (dot(drcP, uDrcClip.xyz) * uDrcClip.w < 0.0) discard;
+  }
+  drunk = uDrcDrink.y;
+  t = uDrcHold > 0.0 ? min(uDrcTime, uDrcHold) : uDrcTime; melt = uDrcMelt; coat = uDrcCoat; hard = uDrcHard; noeye = uDrcNoEye;
   float drcDn = 0.0;
-  if (uDrcDissolve > 0.0) { drcDn = n(drcP * 5.0) * 0.7 + n(drcP * 13.0) * 0.3; if (drcDn < uDrcDissolve) discard; }
+  if (uDrcDissolve > 0.0) { drcDn = n(drcP * 5.0) * 0.7 + n(drcP * 13.0) * 0.3; if (uDrcDir.w > 0.0) drcDn = mix(drcDn, 0.5 + 0.55 * dot(drcP, uDrcDir.xyz), uDrcDir.w); if (drcDn < uDrcDissolve) discard; }
   amp = max(0.0, 1.0 - (uDrcTime - uDrcSpawn) / 3.0) * 0.9 + 0.12;
   float drcBt = uDrcTime - uDrcBoostT;
   boost = (drcBt > 0.0 && drcBt < 4.0) ? smoothstep(0.0, 0.35, drcBt) * (1.0 - smoothstep(2.4, 3.8, drcBt)) : 0.0;
@@ -132,7 +146,7 @@ const FRAG_END = `
   vec3 drcW = normalize(vec3(drcM[0].y, drcM[1].y, drcM[2].y));
   // Nas quinas arredondadas o reflexo é mais fraco, para não riscar o dado de branco.
   if (uDrcNp > 3.5) { float q = 0.0; for (int i = 0; i < 20; i++) { if (float(i) >= uDrcNp) break; q = max(q, dot(uDrcPl[i].xyz, drcN)); } gloss = mix(0.25, 1.0, smoothstep(0.975, 0.9985, q)); }
-  vec4 drcE = drcFx(drcP, drcD, drcC, normalize(drcU), drcN, drcW);
+  vec4 drcE = drcCap ? drcSection(drcX0, drcD, -uDrcClip.xyz * uDrcClip.w) : drcFx(drcP, drcD, drcC, normalize(drcU), drcN, drcW);
 
   // Contraste: escurece as sombras para as cores ficarem profundas.
   drcE.rgb = max(drcE.rgb, vec3(0.0)); drcE.rgb *= drcE.rgb / (drcE.rgb + 0.045);
@@ -141,7 +155,7 @@ const FRAG_END = `
   // Números em relevo, iluminados pelo mesmo ambiente do dado.
   // uDrcLab = (metal, brilho próprio, sombra em volta, altura do relevo)
   vec3 drcL = uDrcLin > 0.5 ? drcLab.rgb : pow(max(drcLab.rgb, vec3(0.0)), vec3(2.2));
-  float drcA = drcLab.a * (1.0 - uDrcLabFade);
+  float drcA = drcCap ? 0.0 : drcLab.a * (1.0 - uDrcLabFade);
   vec3 drcSy = normalize(drcU - drcD * dot(drcU, drcD)), drcSx = cross(drcD, drcSy);
   vec3 drcNb = normalize(drcN - (drcSx * drcG.x + drcSy * drcG.y) * uDrcLab.w);
   float drcDf = 0.5 + 0.75 * max(dot(normalize(drcM * drcNb), normalize(vec3(-0.5, 0.75, -0.45))), 0.0);
@@ -149,12 +163,14 @@ const FRAG_END = `
   drcL = drcL * (mix(drcDf, drcDf * 0.75, uDrcLab.x) + uDrcLab.y) + mix(vec3(0.04), drcL * 1.1, uDrcLab.x) * drcRf;
   drcL += uDrcSparkle * stars(drcP, 60.0, 0.6, 8.0) * step(0.5, drcA) * 1.3;
   drcL *= 1.0 + boost * 0.6;
-  drcE.rgb *= 1.0 - drcHalo * uDrcLab.z * (1.0 - uDrcLabFade);
+  if (!drcCap) drcE.rgb *= 1.0 - drcHalo * uDrcLab.z * (1.0 - uDrcLabFade);
+  // Borda em brasa do corte.
+  if (uDrcHeat > 0.0 && !drcCap) drcE.rgb += (vec3(1.6, 1.4, 1.4) * exp(-abs(dot(drcP, uDrcClip.xyz)) * 60.0) + vec3(1.3, 0.05, 0.05) * exp(-abs(dot(drcP, uDrcClip.xyz)) * 11.0)) * uDrcHeat;
   gl_FragColor = vec4(mix(drcE.rgb, drcL, drcA), mix(drcE.a, 1.0, drcA));
   // Ombro suave nas luzes altas, para não estourar em branco chapado.
   vec3 drcX = max(gl_FragColor.rgb, vec3(0.0));
   gl_FragColor.rgb = mix(drcX, 0.6 + 0.4 * (1.0 - exp(-(drcX - 0.6) / 0.4)), step(0.6, drcX));
-  if (uDrcDissolve > 0.0) gl_FragColor.rgb += vec3(0.55, 0.8, 1.0) * smoothstep(0.08, 0.0, drcDn - uDrcDissolve) * 2.5;
+  if (uDrcDissolve > 0.0) gl_FragColor.rgb += (vec3(0.75, 0.88, 1.0) * smoothstep(0.05, 0.0, drcDn - uDrcDissolve) * 2.6 + vec3(0.12, 0.25, 1.0) * smoothstep(0.24, 0.0, drcDn - uDrcDissolve));
   // O Dice So Nice renderiza em espaço linear e corrige no fim.
   gl_FragColor = linearToOutputTexel(gl_FragColor);
   gl_FragColor.a *= 1.0 - uDrcFadeOut;
@@ -245,7 +261,7 @@ function bindUniforms(U, material) {
   U.uDrcClip = ud.drcCrit.clip; U.uDrcMelt = ud.drcCrit.melt; U.uDrcCoat = ud.drcCrit.coat;
   U.uDrcHard = ud.drcCrit.hard; U.uDrcNoEye = ud.drcCrit.noEye; U.uDrcLabFade = ud.drcCrit.labFade;
   U.uDrcDissolve = ud.drcCrit.dissolve;
-  U.uDrcFadeOut = ud.drcCrit.fadeOut;
+  U.uDrcFadeOut = ud.drcCrit.fadeOut; U.uDrcDir = ud.drcCrit.dir; U.uDrcHold = ud.drcCrit.hold; U.uDrcHeat = ud.drcCrit.heat; U.uDrcDrink = ud.drcCrit.drink;
   U.uDrcSparkle = { value: V(...FX_STYLE[fx].sparkle) };
   U.uDrcPl = planesOf(ud); U.uDrcNp = ud.drcNp;
   U.uDrcLab = { value: V4(...FX_STYLE[fx].label) };
@@ -276,6 +292,8 @@ export function newCrit() {
   return {
     clip: { value: V4(0, 0, 0, 0) }, melt: { value: 0 }, coat: { value: 0 },
     hard: { value: 0 }, noEye: { value: 0 }, labFade: { value: 0 }, dissolve: { value: 0 }, fadeOut: { value: 0 },
+    dir: { value: V4(0, 0, 0, 0) }, hold: { value: 0 }, heat: { value: 0 },
+    drink: { value: V4(0, 0, 0, 0) },          // cheio, bêbado, balanço, boia do olho
   };
 }
 
