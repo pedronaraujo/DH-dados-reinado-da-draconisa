@@ -70,13 +70,44 @@ vec3 drcOrig = transformed;
 /** Efeitos que têm funções próprias além da base comum. */
 const LIBS = { vidente: "videnteLib", elixir: "elixirLib", vento: "ventoLib", draconisa: "draconisaLib" };
 
+/**
+ * Como cada conjunto reage quando o Medo vence: cor do vidro (drcCurse) e dos números (drcCurseLab).
+ * q = posição na tela, em raios do dado; m devolve o quanto o ponto foi tomado.
+ */
+const CURSES = {
+  nada: `vec3 drcCurse(vec3 c, vec2 q, vec3 P, out float m) { m = 0.0; return c; } vec3 drcCurseLab(vec3 l, float m) { return l; }`,
+  // As estrelas se apagam: resta um vidro quase preto.
+  vidente: `vec3 drcCurse(vec3 c, vec2 q, vec3 P, out float m) { m = uDrcCurse.x; return c * mix(vec3(1.0), vec3(0.03, 0.05, 0.10), m); }
+vec3 drcCurseLab(vec3 l, float m) { return l * (1.0 - 0.8 * m); }`,
+  // O verde entra pelo lado do Medo e azeda a seiva.
+  elixir: `vec3 drcCurse(vec3 c, vec2 q, vec3 P, out float m) {
+  float fr = uDrcCurse.y * 3.4 - 1.7 + dot(q, uDrcCurse.zw) + (fbm2(P * 2.6 + vec3(0.0, uDrcTime * 0.5, 0.0)) - 0.5) * 1.5; m = smoothstep(-0.10, 0.22, fr) * uDrcCurse.x;
+  float l = dot(c, vec3(0.45, 0.45, 0.1)); float sw = fbm2(P * 3.0 + vec3(uDrcTime * 0.4, uDrcTime * 0.9, 0.0));
+  vec3 tox = mix(vec3(0.004, 0.030, 0.012), vec3(0.03, 0.62, 0.06), smoothstep(0.42, 0.78, sw)) * (0.14 + l * 1.05) + vec3(0.40, 0.80, 0.05) * pow(l, 2.5) * 0.45;
+  return mix(c, tox, m) + vec3(0.25, 1.0, 0.18) * exp(-abs(fr) * 9.0) * uDrcCurse.x * 0.8; }
+vec3 drcCurseLab(vec3 l, float m) { return mix(l, vec3(0.10, 0.34, 0.10) * dot(l, vec3(0.4)), m * 0.75); }`,
+  // Sem magia: o dado vira cinza, com uma ou outra brasa teimosa.
+  mana: `vec3 drcCurse(vec3 c, vec2 q, vec3 P, out float m) {
+  float nn = fbm2(P * 2.8); m = smoothstep(nn - 0.10, nn + 0.16, uDrcCurse.y * 1.25) * uDrcCurse.x; float l = dot(c, vec3(0.3, 0.5, 0.2));
+  vec3 ash = vec3(0.055, 0.060, 0.068) * (0.35 + 1.3 * n(P * 7.0)) + vec3(l) * 0.16 * vec3(0.9, 0.96, 1.05); float em = smoothstep(0.66, 0.80, n(P * 5.0 + 3.0)) * (0.5 + 0.5 * sin(uDrcTime * 5.0 + P.x * 9.0));
+  return mix(c, ash + vec3(0.55, 0.09, 0.01) * em * 0.5, m) + vec3(1.0, 0.5, 0.2) * exp(-abs(uDrcCurse.y * 1.25 - nn) * 26.0) * uDrcCurse.x * step(uDrcCurse.y, 0.98) * 0.5; }
+vec3 drcCurseLab(vec3 l, float m) { return mix(l, vec3(0.16, 0.17, 0.19) * (0.5 + dot(l, vec3(0.33))), m * 0.8); }`,
+  // Três rasgos de garra que brilham em verde e cicatrizam.
+  vento: `vec3 drcCurse(vec3 c, vec2 q, vec3 P, out float m) {
+  vec2 d = -uDrcCurse.zw; vec2 z = vec2(dot(q, d), dot(q, vec2(-d.y, d.x))); float g = 0.0, k = 0.0;
+  for (int i = 0; i < 3; i++) { float fi = float(i) - 1.0; float y = z.y - fi * 0.36 - z.x * z.x * 0.10 + (n(vec3(z.x * 5.0, fi * 7.0, 1.0)) - 0.5) * 0.05; float hd = uDrcCurse.y * 3.6 - 1.2 - (fi + 1.0) * 0.45; float on = smoothstep(hd, hd - 0.12, z.x);
+    float w = 0.095 * max(0.0, 1.0 - z.x * z.x * 1.15) * on; g = max(g, smoothstep(w, w * 0.35, abs(y)) * step(0.004, w)); k = max(k, exp(-max(abs(y) - w, 0.0) * 30.0) * on * smoothstep(1.0, 0.5, abs(z.x))); }
+  m = 0.0; vec3 o = c * (1.0 - 0.45 * uDrcCurse.x); return mix(o, vec3(0.002, 0.012, 0.004) + vec3(0.02, 0.30, 0.06) * n(P * 14.0), g * uDrcCurse.x) + vec3(0.06, 0.95, 0.20) * k * (1.0 - g * 0.8) * uDrcCurse.x * 0.85; }
+vec3 drcCurseLab(vec3 l, float m) { return l; }`,
+};
+
 function fragPars(fx) {
   let s = `
 uniform float uDrcTime; uniform float uDrcSpawn; uniform float uDrcBoostT; uniform vec3 uDrcSparkle; uniform float uDrcLin;
 uniform vec4 uDrcPl[20]; uniform float uDrcNp; uniform vec4 uDrcLab;
 varying vec3 drcP; varying vec3 drcC; varying vec3 drcU; varying vec3 drcNo; varying mat3 drcM;
 uniform vec4 uDrcClip; uniform float uDrcMelt; uniform float uDrcCoat; uniform float uDrcHard; uniform float uDrcNoEye; uniform float uDrcLabFade; uniform float uDrcDissolve; uniform float uDrcFadeOut;
-uniform vec4 uDrcDir; uniform float uDrcHold; uniform float uDrcHeat; uniform vec4 uDrcDrink;
+uniform vec4 uDrcDir; uniform float uDrcHold; uniform float uDrcHeat; uniform vec4 uDrcDrink; uniform vec4 uDrcCurse; uniform float uDrcLong;
 float drunk; float t; float amp; float boost; float melt; float coat; float hard; float noeye;
 `;
   let own = GLSL[LIBS[fx]] ?? "";
@@ -90,6 +121,7 @@ uniform float CO[${c.edges.length}]; uniform float CPO[${c.pts.length}];
 `;
   }
   return s + GLSL.lib + own + (fx === "draconisa" ? GLSL.draconisaDrink + GLSL.draconisaCut : "vec4 drcSection(vec3 X, vec3 D, vec3 N) { return vec4(0.05, 0.05, 0.06, 1.0) + vec4(envO(reflect(D, N)) * 0.1, 0.0); }") + `
+${CURSES[fx] ?? CURSES.nada}
 vec4 drcFx(vec3 P, vec3 D, vec3 C, vec3 U, vec3 N, vec3 W) {
 vec3 col = vec3(0.0);
 ${GLSL[fx]}
@@ -140,7 +172,7 @@ const FRAG_END = `
   if (uDrcDissolve > 0.0) { drcDn = n(drcP * 5.0) * 0.7 + n(drcP * 13.0) * 0.3; if (uDrcDir.w > 0.0) drcDn = mix(drcDn, 0.5 + 0.55 * dot(drcP, uDrcDir.xyz), uDrcDir.w); if (drcDn < uDrcDissolve) discard; }
   amp = max(0.0, 1.0 - (uDrcTime - uDrcSpawn) / 3.0) * 0.9 + 0.12;
   float drcBt = uDrcTime - uDrcBoostT;
-  boost = (drcBt > 0.0 && drcBt < 4.0) ? smoothstep(0.0, 0.35, drcBt) * (1.0 - smoothstep(2.4, 3.8, drcBt)) : 0.0;
+  boost = (drcBt > 0.0 && drcBt < 2.4 * uDrcLong) ? smoothstep(0.0, 0.25, drcBt) * (1.0 - smoothstep(1.35 * uDrcLong, 2.15 * uDrcLong, drcBt)) : 0.0;
   vec3 drcD = normalize(drcP - drcC), drcN = normalize(drcNo);
   if (dot(drcN, drcD) > 0.0) drcN = -drcN;
   vec3 drcW = normalize(vec3(drcM[0].y, drcM[1].y, drcM[2].y));
@@ -150,6 +182,12 @@ const FRAG_END = `
 
   // Contraste: escurece as sombras para as cores ficarem profundas.
   drcE.rgb = max(drcE.rgb, vec3(0.0)); drcE.rgb *= drcE.rgb / (drcE.rgb + 0.045);
+
+  // Efeito do Medo sobre o dado de Esperança (x = força, y = avanço, zw = direção do dado de Medo na tela).
+  vec3 drcRy = normalize(drcU - normalize(drcC) * dot(drcU, normalize(drcC))), drcRx = cross(drcRy, normalize(drcC));
+  vec2 drcQ = vec2(dot(drcP, drcRx), dot(drcP, drcRy));
+  float drcCm = 0.0;
+  if (uDrcCurse.x > 0.0 && !drcCap) drcE.rgb = drcCurse(drcE.rgb, drcQ, drcP, drcCm);
 
   gloss = 1.0;
   // Números em relevo, iluminados pelo mesmo ambiente do dado.
@@ -163,6 +201,7 @@ const FRAG_END = `
   drcL = drcL * (mix(drcDf, drcDf * 0.75, uDrcLab.x) + uDrcLab.y) + mix(vec3(0.04), drcL * 1.1, uDrcLab.x) * drcRf;
   drcL += uDrcSparkle * stars(drcP, 60.0, 0.6, 8.0) * step(0.5, drcA) * 1.3;
   drcL *= 1.0 + boost * 0.6;
+  if (drcCm > 0.0) drcL = drcCurseLab(drcL, drcCm);
   if (!drcCap) drcE.rgb *= 1.0 - drcHalo * uDrcLab.z * (1.0 - uDrcLabFade);
   // Borda em brasa do corte.
   if (uDrcHeat > 0.0 && !drcCap) drcE.rgb += (vec3(1.6, 1.4, 1.4) * exp(-abs(dot(drcP, uDrcClip.xyz)) * 60.0) + vec3(1.3, 0.05, 0.05) * exp(-abs(dot(drcP, uDrcClip.xyz)) * 11.0)) * uDrcHeat;
@@ -261,7 +300,7 @@ function bindUniforms(U, material) {
   U.uDrcClip = ud.drcCrit.clip; U.uDrcMelt = ud.drcCrit.melt; U.uDrcCoat = ud.drcCrit.coat;
   U.uDrcHard = ud.drcCrit.hard; U.uDrcNoEye = ud.drcCrit.noEye; U.uDrcLabFade = ud.drcCrit.labFade;
   U.uDrcDissolve = ud.drcCrit.dissolve;
-  U.uDrcFadeOut = ud.drcCrit.fadeOut; U.uDrcDir = ud.drcCrit.dir; U.uDrcHold = ud.drcCrit.hold; U.uDrcHeat = ud.drcCrit.heat; U.uDrcDrink = ud.drcCrit.drink;
+  U.uDrcFadeOut = ud.drcCrit.fadeOut; U.uDrcDir = ud.drcCrit.dir; U.uDrcHold = ud.drcCrit.hold; U.uDrcHeat = ud.drcCrit.heat; U.uDrcDrink = ud.drcCrit.drink; U.uDrcCurse = ud.drcCrit.curse; U.uDrcLong = ud.drcCrit.long;
   U.uDrcSparkle = { value: V(...FX_STYLE[fx].sparkle) };
   U.uDrcPl = planesOf(ud); U.uDrcNp = ud.drcNp;
   U.uDrcLab = { value: V4(...FX_STYLE[fx].label) };
@@ -293,6 +332,7 @@ export function newCrit() {
     clip: { value: V4(0, 0, 0, 0) }, melt: { value: 0 }, coat: { value: 0 },
     hard: { value: 0 }, noEye: { value: 0 }, labFade: { value: 0 }, dissolve: { value: 0 }, fadeOut: { value: 0 },
     dir: { value: V4(0, 0, 0, 0) }, hold: { value: 0 }, heat: { value: 0 },
+    curse: { value: V4(0, 0, 0, 0) }, long: { value: 1 },   // efeito do Medo; duração do brilho
     drink: { value: V4(0, 0, 0, 0) },          // cheio, bêbado, balanço, boia do olho
   };
 }
@@ -318,7 +358,9 @@ export function ownMaterial(mesh) {
   return mesh.material;
 }
 
-export function boostMesh(mesh) {
+export function boostMesh(mesh, long = 1) {
   const m = ownMaterial(mesh);
-  if (m) m.userData.drcBoost.value = game.dice3d.uniforms.time.value;
+  if (!m) return;
+  m.userData.drcBoost.value = game.dice3d.uniforms.time.value;
+  m.userData.drcCrit.long.value = long;
 }

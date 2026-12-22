@@ -142,7 +142,7 @@ vec4 fl=flakes(p-W*t*.05,D,13.,.15);c+=vec3(1.,.74,.26)*fl.a*2.6;
 // Bolhas subindo
 vec3 bg=(p-W*t*.28)*5.5;vec3 id=floor(bg);vec3 rr=h3(id+2.);if(rr.x<.15){vec3 bc=fract(bg)-.5-(rr.yzx-.5)*.45;float bd=length(bc),br=.11+.15*rr.y;float ring=smoothstep(br,br*.72,bd)*smoothstep(br*.35,br*.95,bd);
 c+=vec3(1.,.72,.25)*ring*2.6+vec3(5.)*smoothstep(.055,.0,length(bc-W*br*.55+S*br*.3));}
-c*=1.+boost*2.;acc+=tr*c*ds*1.75;tr*=exp(-ds*1.9);}
+c*=1.+boost*.9;acc+=tr*c*ds*1.75;tr*=exp(-ds*1.9);}
 // Parede de vidro interna: linha de luz nas arestas da cavidade
 vec3 xi=P+r*t0;float ie=edge(xi,n0,WALL);acc+=vec3(1.,.86,.6)*(smoothstep(.018,.0,ie)*.30+smoothstep(.09,.0,ie)*.07);
 acc+=envO(reflect(r,n0))*.05;op=sat(.5+(1.-tr)*.85);}

@@ -22,7 +22,7 @@ const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const ease = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
 
 /** Peças do three.js tiradas dos próprios dados do Dice So Nice. */
-function kitFrom(mesh) {
+export function kitFrom(mesh) {
   return {
     Mesh: mesh.constructor, Geometry: mesh.geometry.constructor, Attribute: mesh.geometry.attributes.position.constructor,
     Material: mesh.material.constructor, Vec3: mesh.position.constructor, Quat: mesh.quaternion.constructor, Mat4: mesh.matrix.constructor,
@@ -35,7 +35,7 @@ function attr(K, array, size) {
   return a;
 }
 
-function planeGeo(K) {
+export function planeGeo(K) {
   const g = new K.Geometry();
   g.setAttribute("position", attr(K, new Float32Array([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0]), 3));
   g.setAttribute("normal", attr(K, new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), 3));
@@ -65,7 +65,7 @@ function dustGeo(K, count, sample) {
 }
 
 /** Material com shader próprio, criado a partir do material dos dados. Saída com alfa pré-multiplicado. */
-function shaderMat(K, key, vs, fs, uniforms, opts = {}) {
+export function shaderMat(K, key, vs, fs, uniforms, opts = {}) {
   const m = new K.Material();
   m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, uniforms); sh.vertexShader = vs; sh.fragmentShader = fs; };
   m.customProgramCacheKey = () => `drc-crit2-${key}`;
@@ -79,7 +79,7 @@ function shaderMat(K, key, vs, fs, uniforms, opts = {}) {
   return m;
 }
 
-const ACTIVE = new Set();
+export const ACTIVE = new Set();
 /** Remove os efeitos de crítico que ainda estão na mesa (chamado quando começa uma nova rolagem). */
 export function clearCriticals() { for (const c of [...ACTIVE]) c(); }
 
