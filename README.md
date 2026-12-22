@@ -43,7 +43,7 @@ No **crítico** (os dois d12 com o mesmo número), o dado de Esperança ataca o 
 - Surto de Mana: fogo e água trançados derretem o dado de Medo, e o olho salta para a mesa;
 - Corte de Vento: golpes rápidos e um corte final que abre o dado de Medo ao meio.
 
-No **20 natural** do d20 do Olhar da Draconisa, a sombra da Draconisa atravessa toda a mesa batendo as asas, com o rugido dela (no modo pela lista, use d20 · 20 com **Draconisa: sombra do dragão (d20)**).
+No **20 natural** do d20 do Olhar da Draconisa, a sombra da Draconisa atravessa a mesa cuspindo fogo verde: o mapa queima inteiro, vira carvão e volta ao normal (é só visual, a cena não muda) (no modo pela lista, use d20 · 20 com **Draconisa: sombra do dragão (d20)**).
 
 Em **Configurar módulos**, o GM escolhe como os efeitos disparam: **Automático** (em toda dualidade) ou **Pela lista do Dice So Nice**. No segundo modo, cada pessoa configura em Dice So Nice → **Efeitos Especiais**: tipo de dado *Duality*, resultado *With Hope* ou *With Fear* com o efeito **Draconisa: brilho do conjunto**, e resultado *Critical* com **Draconisa: golpe crítico**.
 
