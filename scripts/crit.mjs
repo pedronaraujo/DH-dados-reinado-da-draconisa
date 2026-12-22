@@ -11,7 +11,7 @@ import { ownMaterial, cloneMaterial } from "./shader.mjs";
 import { VS_FX, FX_CODE, vsPart, FS_PART, VS_GLOW, FS_GLOW } from "./crit-glsl.mjs";
 
 /** Segundos entre o início da animação e o do som (o som traz o próprio ataque). */
-export const SOUND_DELAY = { vidente: 0.5, elixir: 0.5, mana: 0.5, vento: 0.9 };
+export const SOUND_DELAY = { vidente: 0.5, elixir: 0, mana: 0.5, vento: 0.9 };
 /** Quanto tempo cada efeito precisa ser desenhado; depois disso fica só o que permanece na mesa. */
 const FX_TIME = { vidente: 5.2, elixir: Infinity, mana: Infinity, vento: 4.4 };
 const PARTICLES = { vidente: 7000, elixir: 70, mana: 420, vento: 900 };
