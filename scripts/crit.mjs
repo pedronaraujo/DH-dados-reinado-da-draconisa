@@ -33,7 +33,8 @@ if(th<.5){vec2 g=vec2(x*46.-t*3.,y*12.);float st=step(.90,h2(floor(g)))*smoothst
 else if(th<2.5){float ph=x*40.-t*28.;float y1=sin(ph)*.22*w,y2=sin(ph+3.14159)*.22*w;float s1=smoothstep(.09*w,0.,abs(y-y1)),s2=smoothstep(.09*w,0.,abs(y-y2));float tb=n2(vec2(x*30.-t*20.,y*12.));
 c=vec3(1.,.35,.03)*(s1*2.6+glow*.9*tb)+vec3(.1,.6,1.)*(s2*2.6+glow*.9*(1.-tb))+vec3(1.,.95,.9)*core*1.5+vec3(.8,.7,1.)*glow*.6;}
 else{c=vec3(1.)*core*2.4+vec3(.9,.03,.06)*smoothstep(.25*w,.03*w,abs(y))*1.6+vec3(.6,.0,.0)*glow*.5;}
-gl_FragColor=vec4(c*tail*fade*gain,1.);}`;
+// Ponta arredondada: o raio não termina num corte reto.
+float cap=smoothstep(head,head-.16,x+abs(y)*.22);gl_FragColor=vec4(c*tail*cap*fade*gain,1.);}`;
 
 const FS_HEAD = `uniform float t;uniform vec3 col;varying vec2 vUv;void main(){vec2 p=(vUv-.5)*2.;float r=length(p);float a=atan(p.y,p.x);
 float star=smoothstep(.05,0.,abs(p.x)*abs(p.y)*6.)*smoothstep(1.,0.,r);float core=smoothstep(.35,0.,r);float halo=smoothstep(1.,0.,r)*.5;float rays=pow(abs(sin(a*4.+t*6.)),20.)*smoothstep(1.,.1,r);
@@ -296,7 +297,7 @@ export function runCritical(fx, hope, fear) {
     if (finished) return;
     if (!fear.parent) return cleanup();          // os dados sumiram
     const e = time() - t0;
-    if (beamU) { beamU.t.value = time(); const pr = clamp01(e / travel); beamU.pr.value = pr; beamU.fade.value = 1 - clamp01((e - travel - .3) / 1.0) * (fx === "mana" ? .6 : 1); }
+    if (beamU) { beamU.t.value = time(); const pr = clamp01(e / travel); beamU.pr.value = pr; beamU.fade.value = 1 - clamp01((e - travel - .3) / 1.0) * (fx === "mana" ? .6 : 1) - (fx === "mana" ? clamp01((e - travel - 1.8) / 1.0) * .4 : 0); }
     if (headM) {
       const pr = clamp01(e / travel); headU.t.value = time();
       headM.visible = e < travel + .25;
@@ -320,7 +321,7 @@ export function runCritical(fx, hope, fear) {
         dustU.k.value = k; dustU.t.value = time();
         crit().dissolve.value = Math.min(1.05, k / .75);
         if (k > .8) fear.visible = false;
-        flashU.k.value = clamp01(k / 1.4) * .7;
+        flashU.k.value = clamp01(k / 1.4) * .7 + ease(clamp01((k - 1) / 1.4)) * .3;
         if (k > 3.6) { dust.visible = false; flash.visible = false; }
       } else if (fx === "elixir" && coat) {
         coatU.t.value = time();
