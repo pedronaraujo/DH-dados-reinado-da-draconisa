@@ -1,6 +1,6 @@
 // Críticos: o d12 de Esperança ataca o d12 de Medo (Olhar da Draconisa).
 //   Vidente das Estrelas  → uma constelação leva a estrela até o Medo, que vira galáxia e explode em pó
-//   Elixir de Seivarina   → a seiva escorre pelo Medo e endurece em âmbar, com o olho preso dentro
+//   Elixir de Seivarina   → a Esperança serve seivarina até encher o Medo, que fica bêbado
 //   Surto de Mana         → fogo e água trançados derretem o dado; o olho salta e fica na mesa
 //   Corte de Vento        → golpes rápidos e um corte final; as metades caem abertas
 //
@@ -111,7 +111,7 @@ export function runCritical(fx, hope, fear) {
 
   // Eixos do efeito: X do ataque, Z para a câmera, Y perpendicular aos dois.
   const camQ = camera.getWorldQuaternion(new K.Quat()), camP = camera.getWorldPosition(new K.Vec3());
-  const Z = new K.Vec3(0, 0, 1).applyQuaternion(camQ), camUp = new K.Vec3(0, 1, 0).applyQuaternion(camQ);
+  const Z = new K.Vec3(0, 0, 1).applyQuaternion(camQ), camUp = new K.Vec3(0, 1, 0).applyQuaternion(camQ), camRight = new K.Vec3(1, 0, 0).applyQuaternion(camQ);
   const X = FP.clone().sub(HP); X.addScaledVector(Z, -X.dot(Z));
   if (X.length() < R * .5) X.set(1, 0, 0).applyQuaternion(camQ);
   const D = Math.max(X.length() / R, 2.2); X.normalize();
@@ -172,8 +172,6 @@ export function runCritical(fx, hope, fear) {
   const keep = [hope, fear].map((o) => [o, o.position.clone(), o.quaternion.clone()]);
   const side0 = fearMat.side;
   let half = null, finished = false;
-  // Congela o olho aberto, nunca no meio de uma piscada (ciclo de 6,7 s em dragonEye).
-  const holdAt = t0 + 2.7 + ((t0 + 2.7) % 6.7 < .4 ? .4 : 0);
 
   function split() {
     const n = Y.clone().applyQuaternion(FQ.clone().invert());
@@ -194,7 +192,7 @@ export function runCritical(fx, hope, fear) {
 
     // Recuo da Esperança ao atacar e tranco do Medo ao receber o golpe.
     const kick = fx === "vento" ? e - .52 : e - .5;
-    place(hope, HP.clone().addScaledVector(X, R * (-.20 * (kick > 0 ? Math.exp(-kick * 7) * Math.min(1, kick * 18) : 0) - .05 * ease(e / .45) * (kick > 0 ? 0 : 1))), HQ);
+    if (fx !== "elixir") place(hope, HP.clone().addScaledVector(X, R * (-.20 * (kick > 0 ? Math.exp(-kick * 7) * Math.min(1, kick * 18) : 0) - .05 * ease(e / .45) * (kick > 0 ? 0 : 1))), HQ);
 
     const light = (r, g, b, a) => glowU.col.value.set(r * a, g * a, b * a);
     if (fx === "vidente") {
@@ -204,7 +202,23 @@ export function runCritical(fx, hope, fear) {
       if (fear.visible) place(fear, FP.clone().addScaledVector(X, R * .16 * shake(k, 30, 6)), FQ);
       light(.10, .20, .95, ease(k / .1) * (1 - ease((e - 2.7) / .4)) * .32 + (e > 3.13 ? Math.exp(-(e - 3.13) * 2.2) * .8 : 0) + ease(e / .5) * (e < 1 ? .06 : 0));
     } else if (fx === "elixir") {
-      crit.hold.value = holdAt;                // o olho para de se mexer quando o âmbar endurece
+      // A Esperança se inclina como uma garrafa e serve.
+      const pour = ease((e - .02) / .42) * (1 - ease((e - 2.2) / .55)), drunk = ease((e - 2.35) / .9);
+      place(hope, HP.clone().addScaledVector(camUp, R * .42 * pour).addScaledVector(X, R * .12 * pour),
+        new K.Quat().setFromAxisAngle(Z, (X.dot(camRight) < 0 ? 1 : -1) * .62 * pour).multiply(HQ));
+      // O Medo enche, arregala, amolece e passa a cambalear; de tempos em tempos, um soluço.
+      const h = e - 3.25, hk = h > 0 ? h % 2.3 : -1, hic = hk >= 0 ? Math.exp(-hk * 7) * Math.min(1, hk * 22) : 0;
+      const gulp = ease((e - 1) / .1) * (1 - ease((e - 2.3) / .3));
+      const s1 = now - t0, sway = drunk * (.34 * Math.sin(s1 * 1.75) + .09 * Math.sin(s1 * 3.9 + 1)) + hic * .16 * (Math.floor(h / 2.3) % 2 ? 1 : -1);
+      const nod = drunk * .22 * Math.sin(s1 * 1.32 + .7);
+      crit.drink.value.set(clamp01((e - 1) / 1.35), drunk, .05 + .30 * gulp + drunk * .16 + hic * .55, .07 * Math.sin(now * 1.9) * clamp01(e - 1.4) + hic * .10);
+      crit.labFade.value = .97 * ease((e - 1.3) / .8);
+      // Balança apoiado na parte de baixo, como quem não para em pé.
+      const lean = new K.Quat().setFromAxisAngle(Z, -sway), arm = camUp.clone().multiplyScalar(R * .82);
+      const jump = R * (hic * .26 + gulp * .025 * Math.sin(now * 43));
+      place(fear, FP.clone().sub(arm).add(arm.clone().applyQuaternion(lean)).addScaledVector(camRight, R * .16 * drunk * Math.sin(s1 * .87)).addScaledVector(camUp, jump).addScaledVector(X, R * .12 * shake(k, 24, 6)),
+        lean.multiply(new K.Quat().setFromAxisAngle(camRight, nod)).multiply(FQ));
+      U.uEx.value = Math.sin(sway) * .9 + .16 * drunk * Math.sin(s1 * .87);
       light(1, .42, .04, ease((e - .9) / .5) * .05 + (k > 0 ? Math.exp(-k * 4) * .16 : 0));
     } else if (fx === "mana") {
       crit.fadeOut.value = clamp01((e - 1.10) / .22); crit.labFade.value = clamp01((e - 1.0) / .22);
@@ -239,7 +253,7 @@ export function runCritical(fx, hope, fear) {
       if (o.geometry && o.geometry !== fear.geometry) o.geometry.dispose?.();
       o.material?.dispose?.();
     }
-    crit.clip.value.set(0, 0, 0, 0); crit.dir.value.set(0, 0, 0, 0);
+    crit.clip.value.set(0, 0, 0, 0); crit.dir.value.set(0, 0, 0, 0); crit.drink.value.set(0, 0, 0, 0);
     for (const n of ["melt", "coat", "hard", "noEye", "labFade", "dissolve", "fadeOut", "hold", "heat"]) crit[n].value = 0;
     if (fearMat.side !== side0) { fearMat.side = side0; fearMat.needsUpdate = true; }
     for (const [o, p, q] of keep) if (o.parent) { o.position.copy(p); o.quaternion.copy(q); }

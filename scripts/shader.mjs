@@ -76,8 +76,8 @@ uniform float uDrcTime; uniform float uDrcSpawn; uniform float uDrcBoostT; unifo
 uniform vec4 uDrcPl[20]; uniform float uDrcNp; uniform vec4 uDrcLab;
 varying vec3 drcP; varying vec3 drcC; varying vec3 drcU; varying vec3 drcNo; varying mat3 drcM;
 uniform vec4 uDrcClip; uniform float uDrcMelt; uniform float uDrcCoat; uniform float uDrcHard; uniform float uDrcNoEye; uniform float uDrcLabFade; uniform float uDrcDissolve; uniform float uDrcFadeOut;
-uniform vec4 uDrcDir; uniform float uDrcHold; uniform float uDrcHeat;
-float t; float amp; float boost; float melt; float coat; float hard; float noeye;
+uniform vec4 uDrcDir; uniform float uDrcHold; uniform float uDrcHeat; uniform vec4 uDrcDrink;
+float drunk; float t; float amp; float boost; float melt; float coat; float hard; float noeye;
 `;
   let own = GLSL[LIBS[fx]] ?? "";
   if (fx === "vidente") {
@@ -134,6 +134,7 @@ const FRAG_END = `
       drcCap = true; drcX0 = xc;
     } else if (dot(drcP, uDrcClip.xyz) * uDrcClip.w < 0.0) discard;
   }
+  drunk = uDrcDrink.y;
   t = uDrcHold > 0.0 ? min(uDrcTime, uDrcHold) : uDrcTime; melt = uDrcMelt; coat = uDrcCoat; hard = uDrcHard; noeye = uDrcNoEye;
   float drcDn = 0.0;
   if (uDrcDissolve > 0.0) { drcDn = n(drcP * 5.0) * 0.7 + n(drcP * 13.0) * 0.3; if (uDrcDir.w > 0.0) drcDn = mix(drcDn, 0.5 + 0.55 * dot(drcP, uDrcDir.xyz), uDrcDir.w); if (drcDn < uDrcDissolve) discard; }
@@ -260,7 +261,7 @@ function bindUniforms(U, material) {
   U.uDrcClip = ud.drcCrit.clip; U.uDrcMelt = ud.drcCrit.melt; U.uDrcCoat = ud.drcCrit.coat;
   U.uDrcHard = ud.drcCrit.hard; U.uDrcNoEye = ud.drcCrit.noEye; U.uDrcLabFade = ud.drcCrit.labFade;
   U.uDrcDissolve = ud.drcCrit.dissolve;
-  U.uDrcFadeOut = ud.drcCrit.fadeOut; U.uDrcDir = ud.drcCrit.dir; U.uDrcHold = ud.drcCrit.hold; U.uDrcHeat = ud.drcCrit.heat;
+  U.uDrcFadeOut = ud.drcCrit.fadeOut; U.uDrcDir = ud.drcCrit.dir; U.uDrcHold = ud.drcCrit.hold; U.uDrcHeat = ud.drcCrit.heat; U.uDrcDrink = ud.drcCrit.drink;
   U.uDrcSparkle = { value: V(...FX_STYLE[fx].sparkle) };
   U.uDrcPl = planesOf(ud); U.uDrcNp = ud.drcNp;
   U.uDrcLab = { value: V4(...FX_STYLE[fx].label) };
@@ -292,6 +293,7 @@ export function newCrit() {
     clip: { value: V4(0, 0, 0, 0) }, melt: { value: 0 }, coat: { value: 0 },
     hard: { value: 0 }, noEye: { value: 0 }, labFade: { value: 0 }, dissolve: { value: 0 }, fadeOut: { value: 0 },
     dir: { value: V4(0, 0, 0, 0) }, hold: { value: 0 }, heat: { value: 0 },
+    drink: { value: V4(0, 0, 0, 0) },          // cheio, bêbado, balanço, boia do olho
   };
 }
 

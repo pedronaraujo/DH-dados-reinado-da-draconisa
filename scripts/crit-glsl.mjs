@@ -11,8 +11,8 @@ import { GLSL } from "./glsl.mjs";
 export const VS_FX = `uniform vec3 fx0,fx1,fx2,fo;uniform float fR;varying vec3 vQ;
 void main(){vec4 w=modelMatrix*vec4(position,1.);vec3 d=(w.xyz-fo)/fR;vQ=vec3(dot(d,fx0),dot(d,fx1),dot(d,fx2));gl_Position=projectionMatrix*viewMatrix*w;}`;
 
-const HEAD = `uniform float t,e,D;uniform vec3 fx0,fx1,fx2,uCam,uW,uO0,uO1,uO2,uUp,uMid,uHalf;uniform vec4 uDrcPl[20];uniform float uDrcNp;varying vec3 vQ;
-mat3 drcM;const float boost=0.;
+const HEAD = `uniform float t,e,D;uniform vec3 fx0,fx1,fx2,uCam,uW,uO0,uO1,uO2,uUp,uMid,uHalf;uniform float uEx,uEz;uniform vec4 uDrcPl[20];uniform float uDrcNp;varying vec3 vQ;
+mat3 drcM;const float boost=0.,drunk=0.;
 ${GLSL.lib}
 float smin(float a,float b,float k){float q=max(k-abs(a-b),0.)/k;return min(a,b)-q*q*k*.25;}
 float smax(float a,float b,float k){return -smin(-a,-b,k);}
@@ -64,56 +64,41 @@ for(int i=0;i<2;i++){float k=e-(i==0?1.:3.15);if(k<=0.)continue;float R=(i==0?2.
 
 /* ---------------------------------------------- Elixir de Seivarina ------- */
 const ELI_OWN = `
-float ts;
-vec3 arc(float s){return vec3(-D+s*D,.45*sin(s*3.14159),.55+4.*s*(1.-s)*min(2.3,.32*D)+s*.45);}
-float sapMap(vec3 p){float d=9.;
-// Jorro: cabeça grossa, corpo que ondula e uma cauda que afina e arrebenta em gotas
-float hd=ease2((e-.32)/.68)*1.02,tl=pow(sat((e-1.15)/.62),1.4)*1.04;float s=(p.x+D)/D;float sc=clamp(s,tl,hd);if(e>.32&&tl<1.){vec3 c=arc(sc);
-float thin=ease2((e-1.05)/.5);float ra=.23+.07*sin(sc*17.-ts*16.)+.035*sin(sc*39.-ts*23.)+.20*exp(-pow((sc-hd)*D*1.1,2.))*(1.-ease2((e-.95)/.2));ra*=1.-thin*(.55+.45*sin(sc*D*3.2-ts*7.));ra*=smoothstep(0.,.10,sc-tl+.04);
-float slope=length(vec3(1.,.45*3.14159*cos(sc*3.14159)/D,4.*(1.-2.*sc)*min(2.3,.32*D)/D+.45/D));vec3 z=p-c;z.x/=slope;d=(length(z)-ra)*.78;}
-// Cobertura: desce pelo dado em línguas grossas
-float cv=ease2((e-.95)/1.15);if(cv>0.){float up=dot(p,uW);vec3 lat=p-uW*up;float an=atan(lat.y,lat.x);float tong=(n(vec3(cos(an)*2.6,sin(an)*2.6,3.))-.5)*1.1+(n(vec3(cos(an)*4.5,sin(an)*4.5,1.))-.5)*.16;
-float fr=mix(1.35,-1.5,cv)+tong*(1.-cv*.55);float th=smoothstep(fr-.03,fr+.30,up-p.x*.35);float lip=exp(-pow((up-p.x*.35-fr-.18)*5.,2.))*.10*(1.-ease2((e-2.2)/.5));
-float wob=.022*sin(p.x*5.+ts*5.)*sin(p.y*6.-ts*4.);float b=poly(p,.34)-(-.26+.50*th+lip+wob*th);d=smin(d,b,.22);
-// Poça
-float rp=1.36*ease2((e-1.75)/1.0)*(1.+.16*(n(vec3(cos(an)*1.7,sin(an)*1.7,7.))-.5)*2.);if(rp>.05){float rr=length(lat);vec2 w=vec2(max(rr-rp+.14,0.),(up+.80)*1.0);float pd=length(w)-.115;d=smin(d,max(pd,-(up+.93)),.20);}}
+float ts;vec3 V;
+// Do gargalo da Esperança até o alto do dado de Medo, num arco para cima da tela.
+vec3 arc(float s){return vec3(mix(-D+.62,0.,s),0.,.75)+V*(mix(.55,.80,s)+4.*s*(1.-s)*min(1.5,.26*D));}
+float sapMap(vec3 p){float L=D-.62;float hd=ease2((e-.38)/.62)*1.02,tl=pow(sat((e-2.05)/.55),1.4)*1.05;float s=(p.x+L)/L;if(e<.38||tl>=1.)return 9.;float sc=clamp(s,tl,hd);vec3 c=arc(sc);
+float thin=ease2((e-1.95)/.5);float ra=.185+.045*sin(sc*L*5.-ts*17.)+.025*sin(sc*L*11.-ts*24.)+.17*exp(-pow((sc-hd)*L*1.1,2.))*(1.-ease2((e-.95)/.2));ra*=1.-thin*(.55+.45*sin(sc*L*3.4-ts*7.));ra*=smoothstep(0.,.09,sc-tl+.05);
+float bend=.05*sin(sc*L*2.3-ts*6.)*sc*(1.-sc)*4.;float slope=length(vec2(1.,(.25+4.*(1.-2.*sc)*min(1.5,.26*D))/L));vec3 z=p-c-vec3(0.,0.,bend);z.x/=slope;
+float d=(length(z)-ra)*.78;
+// Coroa que se forma onde o jorro entra
+float on=ease2((e-.95)/.12)*(1.-ease2((e-2.12)/.22));if(on>0.){vec3 q=p-arc(1.);float h1=dot(q,V);vec3 l=q-V*h1;float an=atan(l.z,l.x);float r=length(l);float rr=.30+.05*sin(an*5.+ts*9.)+.18*sat(h1*2.);float cr=max(abs(r-rr)-.045,abs(h1-.06)-.13-.05*sin(an*6.-ts*13.));d=smin(d,mix(1.,cr*.7,on),.12);}
 return d;}
 vec3 sapN(vec3 p){vec2 k=vec2(1.,-1.)*.012;return normalize(k.xyy*sapMap(p+k.xyy)+k.yyx*sapMap(p+k.yyx)+k.yxy*sapMap(p+k.yxy)+k.xxx*sapMap(p+k.xxx));}
+// Bolha de sabão dourada
+vec4 bubble(vec2 z,float r){float d=length(z)/r;if(d>1.)return vec4(0.);float rim=pow(d,5.);float nz=sqrt(1.-d*d);vec3 film=mix(vec3(1.,.62,.16),rainbow(d*1.3+z.y/r*.35+t*.15),.45);vec3 c=film*rim*.85+vec3(1.,.55,.10)*.05;
+c+=vec3(2.2)*smoothstep(.20,.05,length(z/r-vec2(-.42,.44)))+vec3(.9,.8,.6)*smoothstep(.13,.02,length(z/r-vec2(.44,-.46)));return vec4(c,.10+.35*rim)*smoothstep(1.,.93,d);}
 `;
 const ELI = `
-ts=min(e,2.7);float hard=ease2((e-2.55)/.7);
-// Preparação: a seiva se junta e brilha sobre a Esperança
-{vec2 z=q.xy-vec2(-D,0.);float g=ease2(e/.35)*(1.-ease2((e-.5)/.4));col+=vec3(1.,.42,.04)*exp(-length(z)*1.9)*g*.8;}
-float tt=max(0.,length(vQ-uCam)-1.6);bool hit=false;vec3 p;float dn=9.;
-float bx=max(abs(q.y)-3.4,max(q.x-3.,-D-1.6-q.x));
-if(bx<0.&&e>.32&&e<20.){for(int i=0;i<64;i++){p=uCam+rd*tt;dn=sapMap(p);if(dn<.004){hit=true;break;}tt+=max(dn*.8,.006);if(tt>length(vQ-uCam)+6.)break;}}
-if(hit){vec3 N=sapN(p);
-// Endurecido: o âmbar lapida em facetas suaves
-if(hard>0.){vec3 ob=toObj(p);float bm=-9.;vec3 fn=N;for(int i=0;i<20;i++){if(float(i)>=uDrcNp)break;float z=dot(ob,uDrcPl[i].xyz)-uDrcPl[i].w;if(z>bm){bm=z;fn=uDrcPl[i].xyz;}}
-fn=uO0*fn.x+uO1*fn.y+uO2*fn.z;float top=smoothstep(-.45,-.05,dot(p,uW));vec3 c=floor(p*2.6+n(p*1.7)*1.4);vec3 j=h3(c+4.)-.5;N=normalize(mix(N,mix(normalize(N+j*.5),normalize(fn+j*.10),top),hard*.78));}
-if(dot(N,rd)>0.)N=-N;vec3 r2=refract(rd,N,1./1.45);
-// Espessura do líquido até o dado (ou até sair)
-float th=0.;for(int i=1;i<=8;i++){vec3 z=p+r2*float(i)*.075;th+=step(sapMap(z),0.)*step(0.,poly(z,.02)-.0)*.075;}
-bool over=poly(p+r2*(th+.05),.02)<.03;
-float dens=1.-exp(-th*(over?mix(2.6,2.1,hard):mix(4.2,3.6,hard)));
-vec3 ob=toObj(p+r2*.10);float m=fbm2(ob*2.3+vec3(0.,ts*.5,0.));float v=pow(1.-abs(2.*n(ob*3.4+m*2.)-1.),6.);
-vec3 amber=mix(vec3(1.,.33,.008),vec3(.42,.055,.0),sat(th*1.5+.05));
-float li=.16+1.25*sat(dot(normalize(drcM*N),normalize(vec3(-.5,.75,-.45))));float sss=pow(1.-sat(-dot(rd,N)),1.4);
-vec3 c=amber*(.40+.95*m)*li*1.45+vec3(1.,.40,.02)*(v*.34*(1.-hard*.4)+sss*sss*.34);
-// Bolhas e lascas de ouro presas lá dentro
-for(int k=0;k<2;k++){vec3 z=toObj(p+r2*(.05+float(k)*.09))*4.6+float(k)*5.;vec3 id=floor(z),rr=h3(id);if(rr.x<.24){vec3 b=fract(z)-.5-(rr.yzx-.5)*.4;float bd=length(b),br=.09+.14*rr.y;c+=vec3(1.,.75,.3)*smoothstep(br,br*.7,bd)*smoothstep(br*.3,br*.95,bd)*.9+vec3(3.)*smoothstep(.05,0.,length(b.xy-vec2(-br*.4,br*.45)));}}
-c+=vec3(1.,.8,.4)*flakes(ob,rd,12.,.12).a*.9;
-float F=fres(rd,N);vec3 rf=envO(reflect(rd,N));a=sat(dens+F*.8);col=c*a+rf*(F*1.5+.07+.11*hard);
-// Brilho que corre quando endurece
-float gl=dot(p,normalize(vec3(.8,.5,.2)));float sw=mix(-2.2,2.4,sat((e-2.75)/.75));col+=vec3(1.,.86,.55)*exp(-pow((gl-sw)*5.5,2.))*step(2.75,e)*step(e,3.5)*.95;
-col+=vec3(1.,.9,.65)*star((fract(q.xy*1.25+.3)-.5)*.8,.4)*step(.80,h(vec3(floor(q.xy*1.25+.3),2.)))*bump(e-3.05-h(vec3(floor(q.xy*1.25+.3),5.))*.5,.12,5.)*.9;}
-{float k=bump(e-1.,.06,5.);col+=vec3(1.,.55,.1)*exp(-length(q.xy)*1.25)*k*.55;}
+ts=t;V=uUp-vec3(1.,0.,0.)*uUp.x;V=length(V.xy)<.35?vec3(0.,0.,1.):normalize(V);vec2 U2=normalize(uUp.xy),R2=vec2(U2.y,-U2.x);
+{vec2 z=q.xy-vec2(-D,0.);float g=ease2(e/.35)*(1.-ease2((e-2.1)/.5));col+=vec3(1.,.42,.04)*exp(-length(z)*1.9)*g*.45;}
+float base=length(vQ-uCam);float tt=max(0.,base-1.2);bool hit=false;vec3 p;
+if(e>.38&&e<2.7){for(int i=0;i<60;i++){p=uCam+rd*tt;float d=sapMap(p);if(d<.004){hit=true;break;}tt+=max(d*.8,.006);if(tt>base+4.)break;}}
+if(hit){vec3 N=sapN(p);if(dot(N,rd)>0.)N=-N;vec3 r2=refract(rd,N,1./1.45);float th=0.;for(int i=1;i<=7;i++)th+=smoothstep(.01,-.02,sapMap(p+r2*float(i)*.07))*.07;
+float m=fbm2(p*2.6+vec3(-ts*2.,0.,0.));float v=pow(1.-abs(2.*n(p*3.6+vec3(-ts*4.,0.,m*2.))-1.),6.);vec3 amber=mix(vec3(1.,.34,.010),vec3(.45,.06,.0),sat(th*1.5+.05));
+float li=.22+1.2*sat(dot(normalize(drcM*N),normalize(vec3(-.5,.75,-.45))));float sss=pow(1.-sat(-dot(rd,N)),1.6);vec3 c=amber*(.42+.95*m)*li*1.5+vec3(1.,.42,.02)*(v*.45+sss*.38);
+float F=fres(rd,N);a=sat(1.-exp(-th*5.2)+F*.8);col=c*a+envO(reflect(rd,N))*(F*1.5+.08);}
+{float k=bump(e-1.,.06,5.);col+=vec3(1.,.55,.1)*exp(-length(q.xy-V.xy*.8)*1.6)*k*.45;}
+// Bêbado: bolhas a cada soluço e estrelinhas tontas girando em cima dele
+float dr=ease2((e-2.7)/.7);if(dr>0.){float hk=e-3.25;float cyc=floor(hk/2.3);
+for(int j=0;j<2;j++){float cc=cyc-float(j);if(cc<0.)continue;float k=hk-cc*2.3;for(int i=0;i<6;i++){float fi=float(i);vec3 rr=h3(vec3(fi,cc,3.));float kk=k-rr.x*.35;if(kk<0.)continue;float life=1.5+rr.y*1.5;if(kk>life)continue;
+vec2 bp=U2*(.85+kk*(.75+.45*rr.z))+R2*((rr.y-.5)*.7*(.4+kk)+.13*sin(kk*4.+fi*2.)+uEx);float r=(.07+.13*rr.z)*ease2(kk/.22)*(1.+.35*smoothstep(life-.12,life,kk));vec4 b=bubble(q.xy-bp,r);b*=smoothstep(life,life-.09,kk);col=col*(1.-b.a)+b.rgb;a=max(a,b.a);}}
+for(int i=0;i<5;i++){float fi=float(i);float an=t*2.4+fi*1.2566;vec2 sp=U2*(1.28+.20*sin(an)+.05*sin(t*3.+fi))+R2*(.86*cos(an)+uEx*1.35);float fr=.55+.45*-sin(an);col+=mix(vec3(1.,.50,.06),vec3(1.,.74,.24),fr)*star(q.xy-sp,.23*(.65+.5*fr))*dr*(.35+.65*fr)*.62;}}
 `;
 
 /* ---------------------------------------------- Surto de Mana ------------- */
 const MAN_OWN = `
 ${GLSL.draconisaLib}
-uniform float uEx,uEz;
 float M;float hot;
 float gooMap(vec3 p){float hg=dot(p,uW)+.80;float s=mix(1.,.15,M);float sp=mix(1.,1.75,ease2(M));vec3 lat=p-uW*(hg-.80);float an=atan(lat.y,lat.x);
 float ir=1.+M*.24*(n(vec3(cos(an)*1.8,sin(an)*1.8,4.))-.5)*2.+M*.10*(n(vec3(cos(an)*3.4,sin(an)*3.4,t*.3))-.5);
@@ -194,9 +179,9 @@ const PART = {
 vec3 o=vec3(cos(an)*r0,sin(an)*r0*.8,(aSeed.y-.5)*.5)*cl;vec3 p=mix(b,o,ease(k/.75));float z=x-3.14;if(z>0.){vec3 d=normalize(aSeed.xyz-.5);p=d*(1.2+3.4*fract(aSeed.x*13.7))*(1.-exp(-z*2.4))+vec3(0.,-.10,0.)*z*z;}return p;}
 vec4 tint(float x){float k=x-(1.+aSeed.w*.62);float l=step(0.,k)*(1.-ease((x-3.5-aSeed.y*.7)/.8));float tw=.45+.55*sin(t*(5.+aSeed.x*11.)+aSeed.y*70.);float h1=fract(aSeed.x*41.7+aSeed.y*17.3);vec3 c=mix(vec3(.25,.45,1.),vec3(.80,.90,1.),fract(h1*7.));c=mix(c,vec3(.95,.40,1.),step(.80,h1));c=mix(vec3(.25,1.,.45),c,ease(k/.6));float gx=ease(k/.7)*(1.-ease((x-2.9)/.3));float r0=fract(aSeed.x*7.31);return vec4(c*(1.1+2.4*step(.92,fract(aSeed.y*37.7+aSeed.x*5.3)))*mix(1.,.62*(1.15-r0*.75),gx),l*tw);}
 float size(float x){return .012+.024*pow(fract(aSeed.y*37.7+aSeed.x*5.3),6.);}`,
-  elixir: `vec3 at(float x){float k=x-(.98+aSeed.w*.35);if(k<0.)return vec3(-.5,0.,.7);vec3 v=vec3(aSeed.x*2.6-1.7,(aSeed.y-.5)*4.6,1.4+aSeed.z*2.4);vec3 p=vec3(-.35,0.,.8)+v*k;p-=uW*3.6*k*k;float h=dot(p,uW)+.8;if(h<0.)p-=uW*h;return p;}
-vec4 tint(float x){float k=x-(.98+aSeed.w*.35);float l=step(0.,k)*(1.-ease((k-1.)/.7));return vec4(vec3(1.,.42,.03)*1.1,l);}
-float size(float x){return .035+.07*pow(aSeed.y,3.);}`,
+  elixir: `vec3 at(float x){float k=mod(x-.98-aSeed.w*1.2,1.2);vec3 V=normalize(uUp-vec3(1.,0.,0.)*uUp.x+vec3(0.,0.,.001));vec3 v=vec3((aSeed.x-.5)*3.4,0.,(aSeed.z-.3)*2.2)+V*(1.2+aSeed.y*2.2);vec3 p=vec3(0.,0.,.75)+V*.85+v*k-V*4.4*k*k;return p;}
+vec4 tint(float x){float k=mod(x-.98-aSeed.w*1.2,1.2);float st=x-k;return vec4(vec3(1.,.42,.03)*1.1,step(.97,st)*step(st,2.35)*(1.-ease((k-.55)/.5)));}
+float size(float x){return .026+.055*pow(aSeed.y,3.);}`,
   mana: `vec3 at(float x){float k=mod(x-.98-aSeed.w*1.05,1.05);float st=x-k;vec3 v=vec3(-.6-aSeed.x*2.6,(aSeed.y-.5)*6.5,.8+aSeed.z*2.6);vec3 p=vec3(-.75,0.,.45)+v*k*(1.-.25*k);if(aSeed.w<.5)p+=vec3(.25*sin(k*9.+aSeed.x*30.),k*k*.8,0.);else p-=uW*3.4*k*k;return p;}
 vec4 tint(float x){float k=mod(x-.98-aSeed.w*1.05,1.05);float st=x-k;float l=step(.97,st)*step(st,2.15)*(1.-ease(k/.95));return vec4(aSeed.w<.5?vec3(1.8,.55,.08):vec3(.18,.75,1.7),l);}
 float size(float x){return .018+.030*aSeed.z;}`,
@@ -204,7 +189,7 @@ float size(float x){return .018+.030*aSeed.z;}`,
 vec4 tint(float x){float k=x-(1.22+aSeed.w*.12);float l=step(0.,k)*(1.-ease((k-.5-aSeed.z)/.9));float tw=.4+.6*abs(sin(k*(9.+aSeed.x*14.)+aSeed.y*40.));vec3 c=aSeed.x<.42?vec3(1.3,.03,.06):(aSeed.x<.75?vec3(.25,1.,.42):vec3(1.,1.05,1.15));return vec4(c,l*tw);}
 float size(float x){return .010+.026*pow(aSeed.z,4.);}`,
 };
-export const vsPart = (fx) => `attribute vec3 aBase;attribute vec2 aCorner;attribute vec4 aSeed;uniform float t,e,fR;uniform vec3 fx0,fx1,fx2,fo,uW;varying vec2 vC;varying vec4 vT;
+export const vsPart = (fx) => `attribute vec3 aBase;attribute vec2 aCorner;attribute vec4 aSeed;uniform float t,e,fR;uniform vec3 fx0,fx1,fx2,fo,uW,uUp;varying vec2 vC;varying vec4 vT;
 float ease(float x){x=clamp(x,0.,1.);return x*x*(3.-2.*x);}
 ${PART[fx]}
 vec3 wp(vec3 p){return fo+(fx0*p.x+fx1*p.y+fx2*p.z)*fR;}
