@@ -89,7 +89,7 @@ uniform float CO[${c.edges.length}]; uniform float CPO[${c.pts.length}];
 #define NE ${c.edges.length}
 `;
   }
-  return s + GLSL.lib + own + (fx === "draconisa" ? GLSL.draconisaCut : "vec4 drcSection(vec3 X, vec3 D, vec3 N) { return vec4(0.05, 0.05, 0.06, 1.0) + vec4(envO(reflect(D, N)) * 0.1, 0.0); }") + `
+  return s + GLSL.lib + own + (fx === "draconisa" ? GLSL.draconisaDrink + GLSL.draconisaCut : "vec4 drcSection(vec3 X, vec3 D, vec3 N) { return vec4(0.05, 0.05, 0.06, 1.0) + vec4(envO(reflect(D, N)) * 0.1, 0.0); }") + `
 vec4 drcFx(vec3 P, vec3 D, vec3 C, vec3 U, vec3 N, vec3 W) {
 vec3 col = vec3(0.0);
 ${GLSL[fx]}

@@ -246,6 +246,9 @@ vec3 bn=normalize(nn+(h3(vec3(sc.z*91.,2.,5.))-.5)*.45);cc+=envO(reflect(rd,bn))
 // Película úmida 
 float wet=.03+.97*pow(1.-sat(-dot(rd,nn)),5.);c+=envO(reflect(rd,nn))*(wet+.05)*(1.-lid*.75);
 return c;}
+`,
+// Só no dado de Medo (usa os uniforms do material); o olho solto do Surto de Mana não precisa disto.
+draconisaDrink: /* glsl */`
 // Seivarina servida dentro do dado de Medo; te = distância até o olho (que boia lá dentro).
 float drinkLv(vec3 p,vec3 S,vec3 T){float x=dot(p,S),z=dot(p,T),k=uDrcDrink.z;return mix(-1.12,.60,uDrcDrink.x)+k*(.62*x*sin(t*4.1)+.10*sin(x*7.+t*8.)+.07*sin(z*8.-t*6.3))+.010*sin(t*3.+x*11.+z*7.);}
 vec3 drink(vec3 P,vec3 rd,vec3 G,float te,vec3 back){vec3 S=normalize(cross(G,vec3(.3,.1,.9))),T=cross(G,S);float t0,t1;vec3 a,b;if(!slab(P,rd,.93,t0,t1,a,b)||t1<0.)return back;

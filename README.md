@@ -38,10 +38,10 @@ Num teste de dualidade, quando sai **com Esperança** (sucesso ou falha), o d12 
 
 No **crítico** (os dois d12 com o mesmo número), o dado de Esperança ataca o de Medo, cada conjunto do seu jeito:
 
-- Vidente das Estrelas: um cometa estelar desfaz o dado de Medo em pó de estrelas brilhante;
-- Elixir de Seivarina: um jato de seiva cobre o dado de Medo com uma camada grossa de âmbar, que endurece;
-- Surto de Mana: um raio de fogo e água derrete o dado de Medo, e o olho cai inteiro na mesa;
-- Corte de Vento: uma lâmina corta o dado de Medo ao meio.
+- Vidente das Estrelas: uma constelação leva a estrela até o dado de Medo, que vira galáxia e explode em pó de estrelas;
+- Elixir de Seivarina: o dado de Esperança serve seivarina até encher o de Medo, que fica bêbado, cambaleia e soluça;
+- Surto de Mana: fogo e água trançados derretem o dado de Medo, e o olho salta para a mesa;
+- Corte de Vento: golpes rápidos e um corte final que abre o dado de Medo ao meio.
 
 No **20 natural** do d20 do Olhar da Draconisa, a sombra da Draconisa atravessa toda a mesa batendo as asas, com o rugido dela (no modo pela lista, use d20 · 20 com **Draconisa: sombra do dragão (d20)**).
 
