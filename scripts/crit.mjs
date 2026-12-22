@@ -1,105 +1,31 @@
 // Críticos: o d12 de Esperança ataca o d12 de Medo (Olhar da Draconisa).
-//   Vidente das Estrelas  → cometa estelar que desfaz o Medo em pó de estrelas brilhante
-//   Elixir de Seivarina   → jato de seiva que cobre o Medo com âmbar grosso, que endurece
-//   Surto de Mana         → raio elemental que derrete o Medo; o olho cai inteiro no chão
-//   Corte de Vento        → lâmina que corta o Medo ao meio
+//   Vidente das Estrelas  → uma constelação leva a estrela até o Medo, que vira galáxia e explode em pó
+//   Elixir de Seivarina   → a seiva escorre pelo Medo e endurece em âmbar, com o olho preso dentro
+//   Surto de Mana         → fogo e água trançados derretem o dado; o olho salta e fica na mesa
+//   Corte de Vento        → golpes rápidos e um corte final; as metades caem abertas
 //
 // O Dice So Nice não expõe o three.js; os objetos do efeito são montados com os
 // construtores dos próprios dados (Mesh, BufferGeometry, material) e shaders próprios.
 
 import { ownMaterial, cloneMaterial } from "./shader.mjs";
-import { GLSL } from "./glsl.mjs";
+import { VS_FX, FX_CODE, vsPart, FS_PART, VS_GLOW, FS_GLOW } from "./crit-glsl.mjs";
 
-const ADDITIVE = 2, DOUBLE_SIDE = 2;
+/** Segundos entre o início da animação e o do som (o som traz o próprio ataque). */
+export const SOUND_DELAY = { vidente: 0.5, elixir: 0.5, mana: 0.5, vento: 0.9 };
+/** Quanto tempo cada efeito precisa ser desenhado; depois disso fica só o que permanece na mesa. */
+const FX_TIME = { vidente: 5.2, elixir: Infinity, mana: Infinity, vento: 4.4 };
+const PARTICLES = { vidente: 7000, elixir: 70, mana: 420, vento: 900 };
+const DOUBLE_SIDE = 2;
 
-const LIB = `
-float h(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
-float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-float n(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+1.),f.x),f.y),f.z);}
-float n2(vec2 p){return n(vec3(p,0.));}
-`;
-
-const VS_UV = `varying vec2 vUv;void main(){vUv=position.xy+.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
-const VS_LIT = `varying vec3 vP;varying vec3 vN;varying vec3 vV;varying vec3 vC;varying vec3 vU;
-void main(){vP=position;mat4 im=inverse(modelMatrix);vC=(im*vec4(cameraPosition,1.)).xyz;vU=normalize((im*vec4(0.,1.,0.,0.)).xyz);
-vec4 w=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-w.xyz);gl_Position=projectionMatrix*w;}`;
-
-const FS_BEAM = `uniform float t;uniform float pr;uniform float th;uniform float fade;uniform float gain;varying vec2 vUv;
-${LIB}
-void main(){float x=vUv.x,y=vUv.y-.5;float head=pr;if(x>head)discard;float tail=smoothstep(head-.9,head,x);
-float w=.5*(.35+.65*smoothstep(0.,1.,x/max(head,.001)));float core=smoothstep(.09*w,0.,abs(y));float glow=smoothstep(.5*w,0.,abs(y));vec3 c;
-if(th<.5){vec2 g=vec2(x*46.-t*3.,y*12.);float st=step(.90,h2(floor(g)))*smoothstep(.34,.0,length((fract(g)-.5)*vec2(1.,1.)))*(.5+.5*sin(t*9.+x*60.));c=vec3(.75,.85,1.)*core*2.+vec3(.25,.35,1.)*glow*.8+vec3(1.)*st*glow*2.;}
-else if(th<2.5){float ph=x*40.-t*28.;float y1=sin(ph)*.22*w,y2=sin(ph+3.14159)*.22*w;float s1=smoothstep(.09*w,0.,abs(y-y1)),s2=smoothstep(.09*w,0.,abs(y-y2));float tb=n2(vec2(x*30.-t*20.,y*12.));
-c=vec3(1.,.35,.03)*(s1*2.6+glow*.9*tb)+vec3(.1,.6,1.)*(s2*2.6+glow*.9*(1.-tb))+vec3(1.,.95,.9)*core*1.5+vec3(.8,.7,1.)*glow*.6;}
-else{c=vec3(1.)*core*2.4+vec3(.9,.03,.06)*smoothstep(.25*w,.03*w,abs(y))*1.6+vec3(.6,.0,.0)*glow*.5;}
-// Ponta arredondada: o raio não termina num corte reto.
-float cap=smoothstep(head,head-.16,x+abs(y)*.22);gl_FragColor=vec4(c*tail*cap*fade*gain,1.);}`;
-
-const FS_HEAD = `uniform float t;uniform vec3 col;varying vec2 vUv;void main(){vec2 p=(vUv-.5)*2.;float r=length(p);float a=atan(p.y,p.x);
-float star=smoothstep(.05,0.,abs(p.x)*abs(p.y)*6.)*smoothstep(1.,0.,r);float core=smoothstep(.35,0.,r);float halo=smoothstep(1.,0.,r)*.5;float rays=pow(abs(sin(a*4.+t*6.)),20.)*smoothstep(1.,.1,r);
-gl_FragColor=vec4(col*(core*2.5+halo+star*2.+rays*.8),1.);}`;
-
-const FS_FLASH = `uniform float k;varying vec2 vUv;
-${LIB}
-void main(){vec2 p=vUv-.5;float r=length(p);float a=atan(p.y,p.x);float rays=pow(abs(sin(a*7.+1.)),30.)+pow(abs(sin(a*11.+2.)),40.)*.7;
-float core=smoothstep(.12*k+.02,0.,r);float halo=smoothstep(.5,0.,r)*.35;float ray=rays*smoothstep(.5,.0,r)*1.2;
-float st=step(.985,h2(floor(p*60.)))*smoothstep(.5*k+.05,0.,abs(r-.38*k));
-vec3 c=vec3(.8,.88,1.)*(core*2.+halo+ray);float f=smoothstep(0.,.08,k)*(1.-smoothstep(.45,1.,k));gl_FragColor=vec4(c*f,1.);}`;
-
-const FS_GOLD = `varying vec3 vP;varying vec3 vN;varying vec3 vV;varying vec3 vC;varying vec3 vU;void main(){vec3 N=normalize(vN),V=normalize(vV);float fr=pow(1.-max(dot(N,V),0.),1.5);float sp=pow(max(dot(reflect(-normalize(vec3(.4,.8,.6)),N),V),0.),40.);
-vec3 c=mix(vec3(.9,.5,.05),vec3(1.,.85,.4),fr)+vec3(1.)*sp*1.5+vec3(1.,.6,.1)*.25;gl_FragColor=vec4(c,1.);}`;
-
-const FS_RESIN = `uniform float t;uniform float cov;uniform float hard;uniform float sc;varying vec3 vP;varying vec3 vN;varying vec3 vV;varying vec3 vC;varying vec3 vU;
-${LIB}
-void main(){vec3 P=vP*sc;float upv=dot(normalize(P),normalize(vU));float front=1.-2.4*cov;float drip=(n(vec3(atan(P.z,P.x)*3.,0.,t*.6*(1.-hard)))-.5)*.55;
-if(upv+drip<front)discard;float edge=smoothstep(front,front+.12,upv+drip);
-float fr=pow(1.-abs(dot(normalize(vN),normalize(vV))),1.6);
-vec3 deep=mix(vec3(.55,.25,.02),vec3(.95,.6,.1),n(P*2.5+vec3(0.,t*.6*(1.-hard),0.)));
-vec3 c=deep*(.55+.45*edge)+vec3(1.,.85,.45)*fr*1.1;
-c+=vec3(1.,.8,.35)*(1.-hard)*.35*max(0.,sin(upv*22.-t*8.+n(P*3.)*4.));
-c+=vec3(1.,.95,.7)*step(.93,h(floor(P*13.)))*smoothstep(.34,.08,length(fract(P*13.)-.5))*.8;
-float sp=pow(max(dot(reflect(-normalize(vec3(.4,.8,.6)),normalize(vN)),normalize(vV)),0.),80.);c+=vec3(1.)*sp*(1.+hard*2.5);
-float sp2=pow(max(dot(reflect(-normalize(vec3(-.6,.4,.7)),normalize(vN)),normalize(vV)),0.),25.);c+=vec3(1.,.9,.6)*sp2*.4*(.4+hard);
-gl_FragColor=vec4(c,.78+fr*.2);}`;
-
-// Olho solto (Surto de Mana): o mesmo olho do Olhar da Draconisa, na superfície de uma esfera.
-const VS_EYE = `varying vec3 vP;varying vec3 vC;varying vec3 vU;varying mat3 drcM;
-void main(){vP=position;mat4 im=inverse(modelMatrix);vC=(im*vec4(cameraPosition,1.)).xyz;
-vec3 cu=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);vU=normalize((im*vec4(cu,0.)).xyz);
-drcM=mat3(normalize(modelMatrix[0].xyz),normalize(modelMatrix[1].xyz),normalize(modelMatrix[2].xyz));gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
-const FS_EYE = `uniform float t;varying vec3 vP;varying vec3 vC;varying vec3 vU;varying mat3 drcM;
-const float boost=0.;vec4 uDrcPl[20];const float uDrcNp=0.;
-${GLSL.lib}${GLSL.draconisaLib}
-void main(){vec3 nn=normalize(vP);vec3 c=dragonEye(nn,normalize(vP-vC),normalize(vC),normalize(vU));
-c=mix(c,.6+.4*(1.-exp(-(c-.6)/.4)),step(.6,c));gl_FragColor=vec4(pow(max(c,vec3(0.)),vec3(1./2.2)),1.);}`;
-
-// Pó de estrelas: cada partícula é um quadradinho voltado para a câmera.
-const VS_DUST = `attribute vec3 aBase;attribute vec2 aCorner;attribute vec4 aSeed;uniform float k;uniform float R;uniform vec3 upW;
-varying vec2 vC;varying float vA;varying float vS;
-void main(){float e=max(0.,k-aSeed.w*.75);vec3 d=normalize(aSeed.xyz);
-vec3 sw=vec3(sin(e*2.+aSeed.w*30.),0.,cos(e*2.3+aSeed.x*20.))*R*.35*e;
-vec3 wp=aBase+d*R*(1.-exp(-e*1.6))*(1.2+1.6*fract(aSeed.w*7.))+upW*R*e*e*.18+sw;
-float life=step(0.,k-aSeed.w*.75)*(1.-smoothstep(1.6,3.2,e));
-float size=R*(.008+.014*fract(aSeed.w*13.))*life;
-vec4 mv=viewMatrix*vec4(wp,1.);mv.xy+=aCorner*size;gl_Position=projectionMatrix*mv;
-vC=aCorner;vA=life;vS=aSeed.w;}`;
-const FS_DUST = `uniform float t;varying vec2 vC;varying float vA;varying float vS;
-void main(){float r=length(vC);if(r>1.)discard;float core=smoothstep(1.,0.,r);core*=core;
-float tw=.55+.45*sin(t*(6.+vS*9.)+vS*80.);vec3 c=mix(vec3(.45,1.,.6),vec3(.8,.9,1.),fract(vS*17.));c=mix(c,vec3(1.),step(.85,fract(vS*31.)));
-gl_FragColor=vec4(c*core*vA*tw*2.6,1.);}`;
+const u = (value) => ({ value });
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+const ease = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
 
 /** Peças do three.js tiradas dos próprios dados do Dice So Nice. */
 function kitFrom(mesh) {
-  const pos = mesh.geometry.attributes.position;
   return {
-    Mesh: mesh.constructor,
-    Geometry: mesh.geometry.constructor,
-    Attribute: pos.constructor,
-    Material: mesh.material.constructor,
-    Vec3: mesh.position.constructor,
-    Quat: mesh.quaternion.constructor,
-    Mat4: mesh.matrix.constructor,
+    Mesh: mesh.constructor, Geometry: mesh.geometry.constructor, Attribute: mesh.geometry.attributes.position.constructor,
+    Material: mesh.material.constructor, Vec3: mesh.position.constructor, Quat: mesh.quaternion.constructor, Mat4: mesh.matrix.constructor,
   };
 }
 
@@ -118,252 +44,188 @@ function planeGeo(K) {
   return g;
 }
 
-function sphereGeo(K, ws = 32, hs = 20) {
-  const p = [], nrm = [], uv = [], idx = [];
-  for (let y = 0; y <= hs; y++) for (let x = 0; x <= ws; x++) {
-    const u = x / ws, v = y / hs, th = u * Math.PI * 2, ph = v * Math.PI;
-    const px = -Math.cos(th) * Math.sin(ph), py = Math.cos(ph), pz = Math.sin(th) * Math.sin(ph);
-    p.push(px, py, pz); nrm.push(px, py, pz); uv.push(u, 1 - v);
-  }
-  for (let y = 0; y < hs; y++) for (let x = 0; x < ws; x++) {
-    const a = y * (ws + 1) + x, b = a + ws + 1;
-    if (y !== 0) idx.push(a, b, a + 1);
-    if (y !== hs - 1) idx.push(a + 1, b, b + 1);
+/** Quadradinhos das partículas; base em raios do dado, no espaço do efeito. */
+function dustGeo(K, count, sample) {
+  const base = new Float32Array(count * 12), corner = new Float32Array(count * 8), seed = new Float32Array(count * 16), idx = [];
+  for (let i = 0; i < count; i++) {
+    const { p, w } = sample(i), s = [Math.random(), Math.random(), Math.random(), w ?? Math.random()];
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach((c, v) => {
+      const o = i * 4 + v;
+      base.set(p, o * 3); corner.set(c, o * 2); seed.set(s, o * 4);
+    });
+    const q = i * 4; idx.push(q, q + 1, q + 2, q, q + 2, q + 3);
   }
   const g = new K.Geometry();
-  g.setAttribute("position", attr(K, new Float32Array(p), 3));
-  g.setAttribute("normal", attr(K, new Float32Array(nrm), 3));
-  g.setAttribute("uv", attr(K, new Float32Array(uv), 2));
+  g.setAttribute("position", attr(K, base.slice(), 3));
+  g.setAttribute("aBase", attr(K, base, 3));
+  g.setAttribute("aCorner", attr(K, corner, 2));
+  g.setAttribute("aSeed", attr(K, seed, 4));
   g.setIndex(idx);
   return g;
 }
 
-let KEY = 0;
-/** Material com shader próprio, criado a partir do material dos dados. */
-function shaderMat(K, vs, fs, uniforms, opts = {}) {
+/** Material com shader próprio, criado a partir do material dos dados. Saída com alfa pré-multiplicado. */
+function shaderMat(K, key, vs, fs, uniforms, opts = {}) {
   const m = new K.Material();
-  const key = `drc-crit-${++KEY}`;
-  m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, uniforms);
-    sh.vertexShader = vs;
-    // Cores pensadas em sRGB: converte para linear e deixa o three.js fazer a saída.
-    sh.fragmentShader = fs.replace(/void main\(\)\{/, "void drcMain(){")
-      + "\nvoid main(){drcMain();gl_FragColor.rgb=pow(max(gl_FragColor.rgb,vec3(0.)),vec3(2.2));"
-      // Objetos de luz (aditivos): o alfa segue o brilho, para não pintar a tela de preto.
-      + (opts.additive ? "float drcL=max(max(gl_FragColor.r,gl_FragColor.g),gl_FragColor.b);gl_FragColor.a=clamp(sqrt(drcL),0.,1.);gl_FragColor.rgb/=max(gl_FragColor.a,.001);" : "")
-      + "gl_FragColor=linearToOutputTexel(gl_FragColor);}";
-  };
-  m.customProgramCacheKey = () => key + fs.length;
-  m.transparent = !!opts.transparent;
-  m.depthWrite = opts.depthWrite ?? true;
-  m.depthTest = opts.depthTest ?? true;
-  if (opts.additive) m.blending = ADDITIVE;
-  if (opts.double) m.side = DOUBLE_SIDE;
+  m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, uniforms); sh.vertexShader = vs; sh.fragmentShader = fs; };
+  m.customProgramCacheKey = () => `drc-crit2-${key}`;
+  m.transparent = true;
+  m.premultipliedAlpha = true;
+  m.depthWrite = false;
+  m.depthTest = !!opts.depthTest;
+  m.side = DOUBLE_SIDE;
+  m.toneMapped = false;
   m.mixer = { update() {} };
   return m;
 }
 
-const u = (value) => ({ value });
-const ease = (x) => x * x * (3 - 2 * x);
-const clamp01 = (x) => Math.min(1, Math.max(0, x));
-
-/** Dispara o crítico. hope/fear: meshes dos d12 na cena; fx: efeito do conjunto de Esperança. */
 const ACTIVE = new Set();
 /** Remove os efeitos de crítico que ainda estão na mesa (chamado quando começa uma nova rolagem). */
 export function clearCriticals() { for (const c of [...ACTIVE]) c(); }
 
+/** Salto do olho do Surto de Mana: altura do centro, em raios do dado (−0,14 = apoiado na mesa). */
+function eyeHop(k) {
+  if (k <= 0) return 0;
+  let v = 3.0, h = 0.14; const g = 9.2;
+  for (let i = 0; i < 4; i++) {
+    const T = (v + Math.sqrt(v * v + 2 * g * h)) / g;
+    if (k < T) return -0.14 + h + v * k - g * k * k / 2;
+    k -= T; h = 0; v = [1.45, .62, .22][i] ?? 0;
+  }
+  return -0.14;
+}
+
+/** Dispara o crítico. hope/fear: meshes dos d12 na cena; fx: efeito do conjunto de Esperança. */
 export function runCritical(fx, hope, fear) {
-  const box = game.dice3d?.box;
-  const scene = box?.diceScene?.scene, camera = box?.diceScene?.camera;
-  if (!scene || !camera || !hope || !fear) return;
-  const K = kitFrom(fear);
-  const time = () => game.dice3d.uniforms.time.value;
-  const t0 = time();
+  const scene = game.dice3d?.box?.diceScene?.scene, camera = game.dice3d?.box?.diceScene?.camera;
+  if (!scene || !camera || !hope || !fear || !FX_CODE[fx]) return;
+  const K = kitFrom(fear), time = () => game.dice3d.uniforms.time.value, t0 = time();
+  const fearMat = ownMaterial(fear);
+  if (!fearMat) return;
+  const crit = fearMat.userData.drcCrit;
 
-  fear.geometry.computeBoundingSphere?.();
-  const R = (fear.geometry.boundingSphere?.radius ?? 0.03) * fear.scale.x;
+  if (!fear.geometry.boundingSphere) fear.geometry.computeBoundingSphere?.();
+  const R = (fear.geometry.boundingSphere?.radius ?? 0.03) * fear.getWorldScale(new K.Vec3()).x;
   const HP = hope.getWorldPosition(new K.Vec3()), FP = fear.getWorldPosition(new K.Vec3());
+  const HQ = hope.getWorldQuaternion(new K.Quat()), FQ = fear.getWorldQuaternion(new K.Quat());
 
-  // Eixos da tela no mundo (a câmera do Dice So Nice olha a mesa de cima).
-  const camQ = camera.getWorldQuaternion(new K.Quat());
-  const right = new K.Vec3(1, 0, 0).applyQuaternion(camQ), toCam = new K.Vec3(0, 0, 1).applyQuaternion(camQ);
-  const dir = FP.clone().sub(HP).normalize();
-  const cutN = toCam.clone().cross(dir).normalize();          // normal do corte, no plano da tela
+  // Eixos do efeito: X do ataque, Z para a câmera, Y perpendicular aos dois.
+  const camQ = camera.getWorldQuaternion(new K.Quat()), camP = camera.getWorldPosition(new K.Vec3());
+  const Z = new K.Vec3(0, 0, 1).applyQuaternion(camQ), camUp = new K.Vec3(0, 1, 0).applyQuaternion(camQ);
+  const X = FP.clone().sub(HP); X.addScaledVector(Z, -X.dot(Z));
+  if (X.length() < R * .5) X.set(1, 0, 0).applyQuaternion(camQ);
+  const D = Math.max(X.length() / R, 2.2); X.normalize();
+  const Y = Z.clone().cross(X).normalize(), up = new K.Vec3(0, 1, 0);
+  const toFx = (v) => new K.Vec3(v.dot(X), v.dot(Y), v.dot(Z));
+  const axis = (x, y, z) => u(toFx(new K.Vec3(x, y, z).applyQuaternion(FQ)));
 
-  const objs = [];
-  const add = (o) => { scene.add(o); objs.push(o); return o; };
-  const billboard = (mesh, from, to, width) => {
-    const x = to.clone().sub(from); const len = x.length(); x.normalize();
-    const z = toCam.clone(); const y = z.clone().cross(x).normalize();
-    const m = new K.Mat4().makeBasis(x, y, z);
-    mesh.quaternion.setFromRotationMatrix(m);
-    mesh.position.copy(from).add(to).multiplyScalar(0.5).add(toCam.clone().multiplyScalar(R * 1.5));
-    mesh.scale.set(len, width, 1);
+  const U = {
+    t: u(0), e: u(0), D: u(D), fR: u(R), fo: u(FP), fx0: u(X), fx1: u(Y), fx2: u(Z),
+    uCam: u(toFx(camP.clone().sub(FP)).multiplyScalar(1 / R)), uW: u(toFx(up)), uUp: u(toFx(camUp)),
+    uO0: axis(1, 0, 0), uO1: axis(0, 1, 0), uO2: axis(0, 0, 1),
+    uDrcPl: fearMat.userData.drcPlanes, uDrcNp: fearMat.userData.drcNp,
+    uEx: u(0), uEz: u(0), uMid: u(new K.Vec3()), uHalf: u(new K.Vec3()),
   };
 
-  const fearMat = ownMaterial(fear);
-  const crit = () => fearMat?.userData?.drcCrit;
-  const travel = fx === "vento" ? 0.32 : 0.5;
+  const objs = [];
+  const add = (mesh, order) => { mesh.renderOrder = order; mesh.frustumCulled = false; scene.add(mesh); objs.push(mesh); return mesh; };
+  const basis = new K.Quat().setFromRotationMatrix(new K.Mat4().makeBasis(X, Y, Z));
 
-  // --- projétil -------------------------------------------------------------
-  let beam = null, beamU = null, headM = null, headU = null, drops = [];
-  if (fx !== "elixir") {
-    beamU = { t: u(0), pr: u(0), th: u({ vidente: 0, mana: 2, vento: 3 }[fx] ?? 0), fade: u(1), gain: u({ vidente: 1.8, mana: 1.9, vento: 1.5 }[fx] ?? 1.5) };
-    beam = add(new K.Mesh(planeGeo(K), shaderMat(K, VS_UV, FS_BEAM, beamU, { transparent: true, depthWrite: false, depthTest: false, additive: true, double: true })));
-    const from = HP.clone().sub(dir.clone().multiplyScalar(R * 1.2));
-    const to = FP.clone().add(dir.clone().multiplyScalar(fx === "vento" ? R * 3 : R * 0.4));
-    billboard(beam, from, to, R * ({ vidente: 2.8, mana: 2.8, vento: 1.9 }[fx] ?? 2) * 0.9);
-    beam.renderOrder = 20;
-    if (fx !== "vento") {
-      headU = { t: u(0), col: u(fx === "mana" ? { x: 1, y: .7, z: .5 } : { x: .85, y: .9, z: 1 }) };
-      headM = add(new K.Mesh(planeGeo(K), shaderMat(K, VS_UV, FS_HEAD, headU, { transparent: true, depthWrite: false, depthTest: false, additive: true })));
-      headM.quaternion.copy(camQ); headM.renderOrder = 21;
-      headM.userData = { from, to };
-    }
-  } else {
-    const gold = shaderMat(K, VS_LIT, FS_GOLD, {});
-    const sg = sphereGeo(K, 16, 10);
-    for (let k = 0; k < 34; k++) { const m = add(new K.Mesh(sg, gold)); m.visible = false; drops.push(m); }
+  // Plano do efeito, logo acima dos dados.
+  const x0 = -D - 3.2, x1 = 6, hy = 6;
+  U.uMid.value.set((x0 + x1) / 2, 0, 0); U.uHalf.value.set((x1 - x0) / 2, hy, 0);
+  const plane = add(new K.Mesh(planeGeo(K), shaderMat(K, `fx-${fx}`, VS_FX, FX_CODE[fx], U)), 20);
+  plane.quaternion.copy(basis);
+  plane.position.copy(FP).addScaledVector(X, U.uMid.value.x * R).addScaledVector(Z, R * 1.35);
+  plane.scale.set((x1 - x0) * R, hy * 2 * R, 1);
+
+  // Luz do efeito na mesa, por baixo dos dados.
+  const glowU = { col: u(new K.Vec3()) };
+  const glow = add(new K.Mesh(planeGeo(K), shaderMat(K, "glow", VS_GLOW, FS_GLOW, glowU, { depthTest: true })), -2);
+  glow.quaternion.setFromUnitVectors(new K.Vec3(0, 0, 1), up);
+  glow.position.copy(FP).addScaledVector(up, -R * .74); glow.scale.setScalar(R * 11);
+
+  // Partículas.
+  const pos = fear.geometry.attributes.position, ix = fear.geometry.index, tris = (ix ? ix.count : pos.count) / 3;
+  const vtx = (i) => { const j = ix ? ix.getX(i) : i; return new K.Vec3(pos.getX(j), pos.getY(j), pos.getZ(j)); };
+  const areas = []; let area = 0;
+  for (let i = 0; i < tris; i++) { const a = vtx(i * 3); area += vtx(i * 3 + 1).sub(a).cross(vtx(i * 3 + 2).sub(a)).length(); areas.push(area); }
+  const localR = fear.geometry.boundingSphere?.radius ?? 0.03;
+  const surface = () => {
+    const r = Math.random() * area; let lo = 0, hi = tris - 1;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (areas[m] < r) lo = m + 1; else hi = m; }
+    let r1 = Math.random(), r2 = Math.random(); if (r1 + r2 > 1) { r1 = 1 - r1; r2 = 1 - r2; }
+    const a = vtx(lo * 3), b = vtx(lo * 3 + 1).sub(a), c = vtx(lo * 3 + 2).sub(a);
+    return toFx(a.addScaledVector(b, r1).addScaledVector(c, r2).multiplyScalar(1 / localR).applyQuaternion(FQ));
+  };
+  const dust = add(new K.Mesh(dustGeo(K, PARTICLES[fx], () => {
+    if (fx === "vidente") { const p = surface(); return { p: [p.x, p.y, p.z], w: clamp01(.5 + .5 * p.x + (Math.random() - .5) * .12) }; }
+    if (fx === "vento") return { p: [(Math.random() - .5) * 1.8, 0, .4] };
+    return { p: [0, 0, 0] };
+  }), shaderMat(K, `pt-${fx}`, vsPart(fx), FS_PART, U)), 21);
+
+  // Move um objeto para uma posição e rotação do mundo, qualquer que seja o pai.
+  const place = (o, p, q) => {
+    const inv = new K.Quat(); o.parent.getWorldQuaternion(inv).invert();
+    o.position.copy(o.parent.worldToLocal(p.clone())); o.quaternion.copy(inv.multiply(q));
+  };
+  const keep = [hope, fear].map((o) => [o, o.position.clone(), o.quaternion.clone()]);
+  const side0 = fearMat.side;
+  let half = null, finished = false;
+  // Congela o olho aberto, nunca no meio de uma piscada (ciclo de 6,7 s em dragonEye).
+  const holdAt = t0 + 2.7 + ((t0 + 2.7) % 6.7 < .4 ? .4 : 0);
+
+  function split() {
+    const n = Y.clone().applyQuaternion(FQ.clone().invert());
+    half = fear.clone(); half.material = cloneMaterial(fearMat);
+    half.material.side = DOUBLE_SIDE; fearMat.side = DOUBLE_SIDE; fearMat.needsUpdate = true;
+    crit.clip.value.set(n.x, n.y, n.z, 1);
+    half.material.userData.drcCrit.clip.value.set(n.x, n.y, n.z, -1);
+    fear.parent.add(half); objs.push(half);
   }
 
-  // --- efeito no dado de Medo ---------------------------------------------
-  let dust = null, dustU = null, flash = null, flashU = null, coat = null, coatU = null, eye = null, eyeU = null, half = null;
-  const upW = new K.Vec3(0, 1, 0);
-
-  function startEffect() {
-    if (fx === "vidente") {
-      // Pó de estrelas sorteado na superfície do dado de Medo.
-      const g = fear.geometry.index ? fear.geometry.toNonIndexed() : fear.geometry;
-      const pos = g.attributes.position.array;
-      fear.updateMatrixWorld(true);
-      const mw = fear.matrixWorld, tri = pos.length / 9, N = 4200;
-      const base = new Float32Array(N * 12), corner = new Float32Array(N * 8), seed = new Float32Array(N * 16), p = new Float32Array(N * 12);
-      const idx = [];
-      const A = new K.Vec3(), B = new K.Vec3(), C = new K.Vec3();
-      for (let i = 0; i < N; i++) {
-        const t3 = Math.floor(Math.random() * tri) * 9;
-        A.set(pos[t3], pos[t3 + 1], pos[t3 + 2]).applyMatrix4(mw);
-        B.set(pos[t3 + 3], pos[t3 + 4], pos[t3 + 5]).applyMatrix4(mw);
-        C.set(pos[t3 + 6], pos[t3 + 7], pos[t3 + 8]).applyMatrix4(mw);
-        let r1 = Math.random(), r2 = Math.random(); if (r1 + r2 > 1) { r1 = 1 - r1; r2 = 1 - r2; }
-        const P = A.clone().add(B.clone().sub(A).multiplyScalar(r1)).add(C.clone().sub(A).multiplyScalar(r2));
-        const d = P.clone().sub(FP).normalize();
-        const w = Math.random();
-        [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([cx, cy], v) => {
-          const o = i * 4 + v;
-          base.set([P.x, P.y, P.z], o * 3); p.set([P.x, P.y, P.z], o * 3);
-          corner.set([cx, cy], o * 2);
-          seed.set([d.x, d.y, d.z, w], o * 4);
-        });
-        const q = i * 4; idx.push(q, q + 1, q + 2, q, q + 2, q + 3);
-      }
-      const dg = new K.Geometry();
-      dg.setAttribute("position", attr(K, p, 3));
-      dg.setAttribute("aBase", attr(K, base, 3));
-      dg.setAttribute("aCorner", attr(K, corner, 2));
-      dg.setAttribute("aSeed", attr(K, seed, 4));
-      dg.setIndex(idx);
-      dustU = { k: u(0), R: u(R), upW: u(new K.Vec3(0, 1, 0)), t: u(0) };
-      dust = add(new K.Mesh(dg, shaderMat(K, VS_DUST, FS_DUST, dustU, { transparent: true, depthWrite: false, additive: true })));
-      dust.frustumCulled = false; dust.renderOrder = 23;
-      flashU = { k: u(0) };
-      flash = add(new K.Mesh(planeGeo(K), shaderMat(K, VS_UV, FS_FLASH, flashU, { transparent: true, depthWrite: false, depthTest: false, additive: true })));
-      flash.quaternion.copy(camQ); flash.renderOrder = 22;
-      flash.position.copy(FP).add(toCam.clone().multiplyScalar(R * 2));
-      flash.scale.setScalar(R * 7);
-    } else if (fx === "elixir") {
-      coatU = { t: u(0), cov: u(0), hard: u(0), sc: u(1 / (R / fear.scale.x * 1.2)) };
-      coat = add(new K.Mesh(fear.geometry, shaderMat(K, VS_LIT, FS_RESIN, coatU, { transparent: true, depthWrite: false, double: true })));
-      coat.position.copy(FP); coat.quaternion.copy(fear.getWorldQuaternion(new K.Quat()));
-      coat.scale.setScalar(fear.scale.x * 1.2);
-    } else if (fx === "mana") {
-      eyeU = { t: u(0) };
-      eye = add(new K.Mesh(sphereGeo(K), shaderMat(K, VS_EYE, FS_EYE, eyeU, { depthTest: false })));
-      eye.visible = false; eye.renderOrder = 30;
-      eye.scale.setScalar(R * 0.66);
-    } else if (fx === "vento") {
-      // Segunda metade: o mesmo dado, com material próprio e o lado oposto do corte.
-      half = fear.clone();
-      const hm = cloneMaterial(fearMat);
-      hm.side = DOUBLE_SIDE; fearMat.side = DOUBLE_SIDE;
-      half.material = hm;
-      fear.parent.add(half); objs.push(half);
-    }
-  }
-
-  const fearQ0 = fear.quaternion.clone(), fearP0 = fear.position.clone();
-  let started = false, finished = false;
+  const shake = (k, f, d) => (k > 0 ? Math.sin(k * f) * Math.exp(-k * d) : 0);
   const tick = () => {
     if (finished) return;
     if (!fear.parent) return cleanup();          // os dados sumiram
-    const e = time() - t0;
-    if (beamU) { beamU.t.value = time(); const pr = clamp01(e / travel); beamU.pr.value = pr; beamU.fade.value = 1 - clamp01((e - travel - .3) / 1.0) * (fx === "mana" ? .6 : 1) - (fx === "mana" ? clamp01((e - travel - 1.8) / 1.0) * .4 : 0); }
-    if (headM) {
-      const pr = clamp01(e / travel); headU.t.value = time();
-      headM.visible = e < travel + .25;
-      headM.position.copy(headM.userData.from).lerp(headM.userData.to, pr).add(toCam.clone().multiplyScalar(R * 2));
-      headM.scale.setScalar(R * (fx === "mana" ? 2.4 : 1.9) * (1 + .15 * Math.sin(e * 30)));
-    }
-    if (drops.length) {
-      drops.forEach((m, k) => {
-        const s0 = e / travel - k * .022;
-        if (s0 < 0 || s0 > 1.25) { m.visible = false; return; }
-        const s1 = Math.min(1, s0); m.visible = true;
-        m.position.copy(HP).lerp(FP, s1).add(upW.clone().multiplyScalar(Math.sin(s1 * Math.PI) * R * 4 + R * .6));
-        const r = R * .38 * (1 - k / 60) * (s0 > 1 ? Math.max(0, 1 - (s0 - 1) * 4) : 1);
-        m.scale.set(r * 1.3, r, r);
-      });
-    }
-    if (!started && e >= travel) { started = true; startEffect(); }
-    if (started) {
-      const k = e - travel;
-      if (fx === "vidente" && dust) {
-        dustU.k.value = k; dustU.t.value = time();
-        crit().dissolve.value = Math.min(1.05, k / .75);
-        if (k > .8) fear.visible = false;
-        flashU.k.value = clamp01(k / 1.4) * .7 + ease(clamp01((k - 1) / 1.4)) * .3;
-        if (k > 3.6) { dust.visible = false; flash.visible = false; }
-      } else if (fx === "elixir" && coat) {
-        coatU.t.value = time();
-        coatU.cov.value = clamp01(k / 1.4);
-        coatU.hard.value = clamp01((k - 1.6) / 1.2);
-        if (coatU.hard.value >= 1) coatU.t.value = t0 + 10;        // endurecido: para de fluir
-        crit().coat.value = clamp01(k / 1.4) * .6;
-        crit().labFade.value = .6 * coatU.cov.value;
-        coat.position.copy(fear.getWorldPosition(new K.Vec3()));
-        coat.quaternion.copy(fear.getWorldQuaternion(new K.Quat()));
-      } else if (fx === "mana") {
-        const mm = ease(clamp01(k / 2.4));
-        crit().melt.value = mm;
-        crit().labFade.value = clamp01(mm * 1.6);
-        crit().fadeOut.value = clamp01((k - 1.2) / 1.8);
-        if (crit().fadeOut.value >= 1) fear.visible = false;
-        if (mm > .3) {
-          crit().noEye.value = 1;
-          eye.visible = true; eyeU.t.value = time();
-          const kk = Math.max(0, k - .72);
-          const floorY = FP.y - R * .9 + R * .66, y0 = FP.y;
-          let y = y0 - 4.5 * kk * kk * R * 5;
-          if (y < floorY) { const tb = kk - Math.sqrt((y0 - floorY) / (4.5 * R * 5)); y = floorY + Math.abs(Math.sin(tb * 9)) * R * .5 * Math.exp(-tb * 4); }
-          eye.position.copy(FP).add(right.clone().multiplyScalar(Math.min(R * .9, kk * R * .7)));
-          eye.position.y = y;
-        }
-      } else if (fx === "vento" && half) {
-        const sep = ease(clamp01(k / .6));
-        const fq = fear.getWorldQuaternion(new K.Quat());
-        const nO = cutN.clone().applyQuaternion(fq.clone().invert());
-        crit().clip.value.set(nO.x, nO.y, nO.z, 1);
-        const hc = half.material.userData.drcCrit;
-        if (hc) hc.clip.value.set(nO.x, nO.y, nO.z, -1);
-        const offW = cutN.clone().multiplyScalar(R * .9 * sep).add(dir.clone().multiplyScalar(R * .35 * sep));
-        const parentInv = fear.parent.getWorldQuaternion(new K.Quat()).invert();
-        fear.position.copy(fearP0).add(offW.clone().applyQuaternion(parentInv));
-        half.position.copy(fearP0).sub(offW.clone().applyQuaternion(parentInv).multiplyScalar(1)).add(dir.clone().multiplyScalar(R * .7 * sep).applyQuaternion(parentInv));
-        half.quaternion.copy(fearQ0);
-        const spin = new K.Quat().setFromAxisAngle(toCam.clone().applyQuaternion(parentInv), -.12 * sep);
-        fear.quaternion.copy(spin.clone().multiply(fearQ0));
-        half.quaternion.copy(spin.clone().invert().multiply(fearQ0));
+    const now = time(), e = now - t0, k = e - 1;
+    U.t.value = now; U.e.value = e;
+    plane.visible = e < FX_TIME[fx]; dust.visible = e > .9 && e < 5.4;
+
+    // Recuo da Esperança ao atacar e tranco do Medo ao receber o golpe.
+    const kick = fx === "vento" ? e - .52 : e - .5;
+    place(hope, HP.clone().addScaledVector(X, R * (-.20 * (kick > 0 ? Math.exp(-kick * 7) * Math.min(1, kick * 18) : 0) - .05 * ease(e / .45) * (kick > 0 ? 0 : 1))), HQ);
+
+    const light = (r, g, b, a) => glowU.col.value.set(r * a, g * a, b * a);
+    if (fx === "vidente") {
+      crit.dir.value.set(...X.clone().applyQuaternion(FQ.clone().invert()).toArray(), .72);
+      crit.dissolve.value = k > 0 ? Math.min(1.1, .001 + k / .62) : 0;
+      fear.visible = k < .70;
+      if (fear.visible) place(fear, FP.clone().addScaledVector(X, R * .16 * shake(k, 30, 6)), FQ);
+      light(.10, .20, .95, ease(k / .1) * (1 - ease((e - 2.7) / .4)) * .32 + (e > 3.13 ? Math.exp(-(e - 3.13) * 2.2) * .8 : 0) + ease(e / .5) * (e < 1 ? .06 : 0));
+    } else if (fx === "elixir") {
+      crit.hold.value = holdAt;                // o olho para de se mexer quando o âmbar endurece
+      light(1, .42, .04, ease((e - .9) / .5) * .05 + (k > 0 ? Math.exp(-k * 4) * .16 : 0));
+    } else if (fx === "mana") {
+      crit.fadeOut.value = clamp01((e - 1.10) / .22); crit.labFade.value = clamp01((e - 1.0) / .22);
+      fear.visible = e < 1.34;
+      U.uEz.value = eyeHop(e - 2.05); U.uEx.value = 1.05 * ease((e - 2.05) / 1.25);
+      const on = ease((e - .9) / .15) * (1 - ease((e - 2.1) / .4)), fl = .75 + .25 * Math.sin(now * 37) * Math.sin(now * 23);
+      light(.75, .38, .62, on * fl * .42);
+    } else if (fx === "vento") {
+      const c = e - 1.22;
+      const j = shake(e - .86, 70, 9) + shake(e - .95, 70, 9) + shake(e - 1.04, 70, 9);
+      if (c >= 0 && !half) split();
+      if (!half) { place(fear, FP.clone().addScaledVector(X, R * .05 * j), FQ); }
+      else {
+        const heat = Math.exp(-c * 1.5); crit.heat.value = heat; half.material.userData.drcCrit.heat.value = heat;
+        const s = Math.max(0, c - .10), open = 1 - Math.exp(-s * 4.6) * Math.cos(s * 5.5), tilt = .86 * (1 - Math.exp(-s * 3.9) * Math.cos(s * 9.5));
+        [[fear, 1], [half, -1]].forEach(([o, sg]) => {
+          const q = new K.Quat().setFromAxisAngle(X, -tilt * sg).multiply(new K.Quat().setFromAxisAngle(Z, .16 * sg * open)).multiply(FQ);
+          place(o, FP.clone().addScaledVector(Y, R * .72 * sg * open).addScaledVector(X, R * .16 * sg * open).addScaledVector(up, R * -.10 * open), q);
+        });
       }
+      light(1, .10, .12, c > 0 ? Math.exp(-c * 2.4) * .45 : 0);
     }
   };
 
@@ -375,14 +237,16 @@ export function runCritical(fx, hope, fear) {
     for (const o of objs) {
       o.parent?.remove(o);
       if (o.geometry && o.geometry !== fear.geometry) o.geometry.dispose?.();
+      o.material?.dispose?.();
     }
-    if (fearMat?.userData?.drcCrit) {
-      const c = fearMat.userData.drcCrit;
-      c.clip.value.set(0, 0, 0, 0); c.melt.value = 0; c.coat.value = 0; c.hard.value = 0; c.noEye.value = 0; c.labFade.value = 0; c.dissolve.value = 0; c.fadeOut.value = 0;
-    }
+    crit.clip.value.set(0, 0, 0, 0); crit.dir.value.set(0, 0, 0, 0);
+    for (const n of ["melt", "coat", "hard", "noEye", "labFade", "dissolve", "fadeOut", "hold", "heat"]) crit[n].value = 0;
+    if (fearMat.side !== side0) { fearMat.side = side0; fearMat.needsUpdate = true; }
+    for (const [o, p, q] of keep) if (o.parent) { o.position.copy(p); o.quaternion.copy(q); }
     fear.visible = true;
   }
 
+  tick();
   canvas.app?.ticker?.add(tick);
   ACTIVE.add(cleanup);
   return cleanup;

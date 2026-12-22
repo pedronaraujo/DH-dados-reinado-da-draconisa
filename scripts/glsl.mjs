@@ -268,4 +268,17 @@ vec3 resin=mix(vec3(1.,.48,.025),vec3(.63,.17,.003),n(P*3.+vec3(0.,t*.8*(1.-hard
 resin=mix(resin,resin*.5+col*.4,hard);col=mix(col,resin,cov*.88);a=max(a,cov);}
 return vec4(col,max(a,.55+fr2*.4));
 `,
+
+// Face interna do dado cortado: esmeralda maciça e o olho partido ao meio.
+draconisaCut: /* glsl */`
+vec4 drcSection(vec3 X,vec3 D,vec3 N){float r=length(X);vec3 Y=normalize(cross(N,vec3(.31,.8,.2))),Z=cross(N,Y);vec2 q=vec2(dot(X,Y),dot(X,Z));float a=atan(q.y,q.x);
+vec3 c=mix(vec3(.0,.07,.022),vec3(.005,.24,.07),fbm2(X*3.2))*(.7+.5*n(X*9.));c+=vec3(.2,1.,.35)*flakes(X,D,16.,.2).a*.8;
+float e=edge(X,N,1.);c+=vec3(.05,.6,.2)*exp(-e*16.)*.8;
+if(r<.66){float k=r/.66;float fib=pow(1.-abs(2.*n(vec3(cos(a)*7.,sin(a)*7.,k*2.))-1.),2.);
+vec3 gel=mix(vec3(.10,.95,.16),vec3(.01,.30,.10),smoothstep(.05,.85,k))*(.55+.75*fib);gel+=vec3(.75,1.,.15)*exp(-k*k*9.)*.7;
+gel=mix(gel,vec3(.004,.02,.01),smoothstep(.10,.045,abs(q.x)/(1.02-k*.9+.02))*step(k,.92)*.92);
+gel=mix(gel,vec3(.35,.72,.36),smoothstep(.86,.90,k)*smoothstep(1.,.965,k)*.75);gel*=1.-.6*smoothstep(.965,1.,k);c=gel;}
+c+=envO(reflect(D,N))*(fres(D,N)+.09);c+=(vec3(1.3,1.1,1.1)*exp(-e*34.)+vec3(1.2,.05,.05)*exp(-e*7.)+vec3(.5,.02,.03))*uDrcHeat;
+return vec4(c,1.);}
+`,
 };
