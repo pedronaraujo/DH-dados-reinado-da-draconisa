@@ -8,6 +8,7 @@
 // construtores dos próprios dados (Mesh, BufferGeometry, material) e shaders próprios.
 
 import { ownMaterial, newCrit } from "./shader.mjs";
+import { GLSL } from "./glsl.mjs";
 
 const ADDITIVE = 2, DOUBLE_SIDE = 2;
 
@@ -61,20 +62,16 @@ float sp=pow(max(dot(reflect(-normalize(vec3(.4,.8,.6)),normalize(vN)),normalize
 float sp2=pow(max(dot(reflect(-normalize(vec3(-.6,.4,.7)),normalize(vN)),normalize(vV)),0.),25.);c+=vec3(1.,.9,.6)*sp2*.4*(.4+hard);
 gl_FragColor=vec4(c,.78+fr*.2);}`;
 
-// Olho solto (Surto de Mana): o mesmo olho do Olhar da Draconisa, desenhado na superfície de uma esfera.
-const FS_EYE = `uniform float t;varying vec3 vP;varying vec3 vN;varying vec3 vV;varying vec3 vC;varying vec3 vU;
-${LIB}
-void main(){vec3 nn=normalize(vP);vec3 g=normalize(normalize(vC)+vec3(.25*sin(t*.7),.18*sin(t*1.1+1.),.15*sin(t*.5)));
-vec3 up=normalize(vU);vec3 xa=normalize(cross(up,g));vec3 ya=cross(g,xa);float lx=dot(nn,xa),ly=dot(nn,ya),lz=dot(nn,g);float ang=acos(clamp(lz,-1.,1.));
-float dil=.07+.05*smoothstep(.3,1.,sin(t*.8)*.5+.5);float pupil=smoothstep(dil,dil*.6,abs(lx)/(1.-.6*ly*ly+.001))*smoothstep(.95,.7,abs(ly))*step(0.,lz);
-vec3 sp=nn*22.;vec3 ci=floor(sp);float md=9.;for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)for(int k=-1;k<=1;k++){vec3 o=vec3(i,j,k);vec3 r=o+vec3(h(ci+o),h(ci+o+2.),h(ci+o+5.))-fract(sp);md=min(md,dot(r,r));}
-float scl=smoothstep(.0,.5,md);float glowTop=smoothstep(.05,.75,ly)*smoothstep(1.5,.3,ang);
-vec3 iris=mix(vec3(.0,.05,.03),vec3(.02,.45,.2),smoothstep(1.9,.4,ang));iris=mix(iris,vec3(.35,1.,.55),clamp(glowTop*1.1,0.,1.));
-float streak=.5+.5*sin(atan(ly,lx)*60.+n(nn*6.)*4.);iris*=(.25+.75*smoothstep(-.95,.15,ly))*(.35+.65*smoothstep(1.65,.7,ang));iris*=1.-.6*streak*smoothstep(.1,-.8,ly)*smoothstep(.3,1.3,ang);iris+=vec3(.2,.9,.45)*glowTop*.45;
-iris*=.88+.22*(1.-scl);vec3 c=iris*(1.-pupil*.95)*1.15;
-float fr=pow(1.-max(dot(normalize(vN),normalize(vV)),0.),2.);c+=vec3(.3,1.,.5)*fr*.5;
-float spk=pow(max(dot(reflect(-normalize(vec3(.4,.8,.6)),normalize(vN)),normalize(vV)),0.),60.);c+=vec3(1.)*spk*1.2;
-gl_FragColor=vec4(c,1.);}`;
+// Olho solto (Surto de Mana): o mesmo olho do Olhar da Draconisa, na superfície de uma esfera.
+const VS_EYE = `varying vec3 vP;varying vec3 vC;varying vec3 vU;varying mat3 drcM;
+void main(){vP=position;mat4 im=inverse(modelMatrix);vC=(im*vec4(cameraPosition,1.)).xyz;
+vec3 cu=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);vU=normalize((im*vec4(cu,0.)).xyz);
+drcM=mat3(normalize(modelMatrix[0].xyz),normalize(modelMatrix[1].xyz),normalize(modelMatrix[2].xyz));gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
+const FS_EYE = `uniform float t;varying vec3 vP;varying vec3 vC;varying vec3 vU;varying mat3 drcM;
+const float boost=0.;vec4 uDrcPl[20];const float uDrcNp=0.;
+${GLSL.lib}${GLSL.draconisaLib}
+void main(){vec3 nn=normalize(vP);vec3 c=dragonEye(nn,normalize(vP-vC),normalize(vC),normalize(vU));
+c=mix(c,.6+.4*(1.-exp(-(c-.6)/.4)),step(.6,c));gl_FragColor=vec4(pow(max(c,vec3(0.)),vec3(1./2.2)),1.);}`;
 
 // Pó de estrelas: cada partícula é um quadradinho voltado para a câmera.
 const VS_DUST = `attribute vec3 aBase;attribute vec2 aCorner;attribute vec4 aSeed;uniform float k;uniform float R;uniform vec3 upW;
@@ -280,7 +277,7 @@ export function runCritical(fx, hope, fear) {
       coat.scale.setScalar(fear.scale.x * 1.2);
     } else if (fx === "mana") {
       eyeU = { t: u(0) };
-      eye = add(new K.Mesh(sphereGeo(K), shaderMat(K, VS_LIT, FS_EYE, eyeU, { depthTest: false })));
+      eye = add(new K.Mesh(sphereGeo(K), shaderMat(K, VS_EYE, FS_EYE, eyeU, { depthTest: false })));
       eye.visible = false; eye.renderOrder = 30;
       eye.scale.setScalar(R * 0.66);
     } else if (fx === "vento") {
