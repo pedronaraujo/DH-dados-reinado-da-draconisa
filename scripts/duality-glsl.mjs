@@ -90,67 +90,26 @@ col+=cut(z,.80,.10,e-.52,2.2)+cut(z,-.62,-.12,e-.68,2.3)+cut(z,2.35,.02,e-.84,2.
 
 /* ================================== Medo =================================== */
 
-// A pupila da Draconisa se abre sobre o dado como uma lua negra; as estrelas se apagam.
-const VID_F = [``, `
-vec2 z=q.xy-uOff.xy;float r=length(z),an=atan(z.y,z.x);float op=ease2((e-.10)/.42)*(1.-ease2((e-1.48)/.36));float full=ease2((e-.40)/.2)*(1.-ease2((e-1.42)/.2));float on=win(e,.05,.14,1.78,1.86);
-// penumbra em volta
-a=.50*win(e,.1,.6,1.4,2.)*smoothstep(3.4,.7,r);
-// estrelas que se apagam uma a uma
-for(int i=0;i<11;i++){float fi=float(i);vec3 rr=h3(vec3(fi,4.,9.));float ta=.30+fi*.075;float al=ease2((e-.02)/.12)*step(e,ta);float an2=fi*2.4+rr.x;vec2 p=vec2(cos(an2),sin(an2)*.86)*(1.35+1.05*rr.y);float d=length(q.xy-p);col+=vec3(.70,.84,1.)*star(q.xy-p,.40*(.6+.7*rr.z))*al;float k=e-ta;if(k>0.&&k<.25){col+=vec3(.15,.9,.35)*exp(-pow((d-.05-k*1.2)*16.,2.))*(1.-k*4.)*.7;a=max(a,.8*exp(-d*d*60.)*(1.-k*4.));}}
-// pupila: fenda que se dilata até virar disco
-float R=1.10;float wx=max(R*op,.0015);float ly=1.-z.y*z.y/(R*R);float lens=ly>0.?abs(z.x)-wx*sqrt(ly):r-R*.6;float ins=smoothstep(.014,-.014,lens)*step(0.,ly)*on;
-// íris em chamas ao redor
-float dout=max(lens,0.);float fib=pow(n(vec3(cos(an)*7.,sin(an)*7.,r*1.6-t*1.4)),2.)*1.5+pow(n(vec3(cos(an)*19.,sin(an)*19.,r*2.-t*2.)),3.)*1.6;vec3 cor=mix(vec3(.55,1.,.14),vec3(.02,.62,.16),smoothstep(0.,.55,dout));
-float gl=exp(-dout*mix(9.,3.6,full))*(.25+fib*full)+exp(-dout*26.)*.9;col=col*(1.-ins)+cor*gl*on*(1.-ins)*(.45+.95*full);a=max(a,ins*.985);
-// anel de diamante, um lampejo antes de fechar
-{float k=e-1.40;vec2 dp=vec2(.72,.80)*R*.92;col+=vec3(.70,1.,.55)*star(z-dp,1.05)*bump(k,.06,8.)*.9;}
-`];
-
-// O verde do Medo se arrasta até o dado e azeda a seiva.
-const ELI_F = [`
-float strand(vec2 p,float i,float L,out float s){vec2 dv=uDir,nv=vec2(-dv.y,dv.x);float x=dot(p,dv);s=1.-(x-.50)/L;float mid=sat(s)*sat(1.-s)*4.;float y=dot(p,nv)-(i-1.)*mix(.10,.34,sat(s))-(i-1.)*mid*.38-((n(vec3(x*.85-t*.9,i*5.,1.))-.5)*1.1+(n(vec3(x*2.6-t*2.,i*7.,3.))-.5)*.28)*mid;return y;}
-`, `
-float dm=dieAt(q,rd);float onD=dm<90.?1.:0.;vec2 z=q.xy;float L=clamp(D-1.30,1.4,9.);
-float hd=ease2((e-.02)/.34)*1.10,tl=ease2((e-.62)/.46)*1.12;
-// Fios grossos de veneno, com brilho de líquido
-for(int i=0;i<3;i++){float fi=float(i);float s;float y=strand(z,fi,L,s);if(s<-.02||s>1.02)continue;float hh=hd-.09*fi;float w=(.050+.085*n(vec3(s*L*2.2-t*3.2,fi*3.,2.)))*(1.+.7*exp(-pow((s-hh)*L*1.6,2.)))*smoothstep(tl-.02,tl+.30,s+.02);float on=smoothstep(hh+.015,hh-.03,s)*step(tl,s+.02)*(1.-onD);float d=abs(y);float b=smoothstep(w,w*.72,d)*on*step(.006,w);float nz=sqrt(max(0.,1.-d*d/(w*w+1e-5)));
-vec3 lq=mix(vec3(.002,.014,.005),vec3(.012,.17,.022),nz*nz)*(.4+1.3*n(vec3(s*L*3.-t*4.,y*9.,fi)))+vec3(.75,1.,.55)*smoothstep(.30,.0,abs(y/w-.42))*(.35+.65*n(vec3(s*L*4.-t*3.,1.,fi)))*.62+vec3(.12,.80,.10)*pow(1.-nz,2.5)*.42;
-col=col*(1.-b)+lq*b;a=max(a,b*.96);col+=vec3(.02,.42,.06)*exp(-max(d-w,0.)*13.)*on*smoothstep(.0,.05,w)*.13;}
-// bolhas de veneno que estouram e vapor
-for(int i=0;i<9;i++){float fi=float(i);vec3 rr=h3(vec3(fi,7.,5.));float k=e-.55-rr.x*.75;if(k<0.||k>.62)continue;vec2 p=vec2((rr.y-.5)*1.7,(rr.z-.35)*1.0+k*.55);float R=(.07+.12*rr.z)*ease2(k/.35);float pop=smoothstep(.44,.47,k);float d=length(z-p);float rim=smoothstep(R,R*.80,d)*smoothstep(R*.55,R*.95,d);
-col+=(vec3(.18,.95,.12)*rim*.9+vec3(.9,1.,.7)*smoothstep(R*.28,0.,length(z-p-vec2(-.35,.38)*R))*.9)*(1.-pop);a=max(a,smoothstep(R,R*.9,d)*.28*(1.-pop));float rk=(k-.45)*2.2;col+=vec3(.30,1.,.20)*exp(-pow((d-R-rk*.5)*18.,2.))*pop*(1.-smoothstep(.45,.62,k))*.9;}
-{float k=win(e,.5,.95,1.5,2.15);float ky=e-.5;float f=fbm3(vec3(z.x*1.4+.35*sin(z.y*1.8+t),z.y*1.1-ky*1.9,t*.45));float env=exp(-pow(z.x/(.60+.38*max(z.y+.2,0.)),2.))*smoothstep(-.3,.6,z.y)*(1.-smoothstep(.2+ky*1.6,1.1+ky*2.4,z.y));float sm=smoothstep(.30,.66,f)*env*k;col=col*(1.-sm*.7)+mix(vec3(.008,.060,.016),vec3(.07,.40,.07),f)*sm*.8;a=a+(1.-a)*sm*.72;}
-`];
-
-// O fogo vira fumaça e a água evapora: o halo do dado é sugado e some.
-const MAN_F = [`${PARTS.flame}`, `
-float dm=dieAt(q,rd);float onD=dm<90.?1.:0.;vec2 z=q.xy-uOff.xy;float r=length(z),an=atan(z.y,z.x);vec3 cs=vec3(cos(an),sin(an),0.);
-// Halo de fogo e água que luta e é sugado para dentro
-{float on=win(e,0.,.12,.42,.58);float R=mix(1.42,.95,ease2((e-.26)/.32));float w=fbm2(cs*3.4+vec3(r*2.-t*2.4,0.,t*3.));float sd=smoothstep(-.35,.35,sin(an*1.+t*3.));float d=abs(r-R-(w-.45)*.6)/.30;float ht=smoothstep(.1,.95,sat(1.1-d)*(.5+.8*w));col+=(flame(ht)*sd+(vec3(.01,.25,1.2)*ht+vec3(.4,.85,1.2)*pow(ht,3.))*(1.-sd))*on*.9*(1.-onD*.6);}
-// Escuridão que se fecha sobre o dado
-{float k=ease2((e-.14)/.42);float nz=fbm2(cs*2.2+vec3(r*1.4+t*2.5,0.,t));float R=mix(3.7,.80,k)+(nz-.5)*1.1;float s=smoothstep(R-.25,R+.75,r)*smoothstep(3.9,1.5,r)*win(e,.12,.34,.60,1.05);a=max(a,s*.80);col*=1.-s*.85;}
-// Baforada de fumaça quando apaga
-{float k=e-.56;if(k>0.){float R=.7+1.5*(1.-exp(-k*3.6));float f=fbm3(vec3(z*1.9-z/(r+.1)*k*1.5,t*.8));float s=smoothstep(.36,.68,f)*exp(-pow((r-R)/(.34+k*.35),2.))*exp(-k*2.6)*smoothstep(0.,.08,k);col=col*(1.-s)+vec3(.075,.078,.088)*(.6+f)*s;a=a+(1.-a)*s*.85;}}
-// Fumaça escura do lado do fogo, vapor claro do lado da água
-{float k=win(e,.48,.80,1.45,2.2);float ky=e-.45;vec2 p=q.xy;float bend=.40*sin(p.y*1.3+t*.9)*sat(p.y*.7);for(int j=0;j<2;j++){float sg=j==0?-1.:1.;vec2 c=vec2(p.x-bend-sg*.36-sg*.22*max(p.y,0.),p.y);float f=fbm3(vec3(c.x*1.7+float(j)*9.,c.y*1.15-ky*2.6,t*.5));f=f*.78+.24*n(vec3(c.x*5.,c.y*3.8-ky*7.,t+float(j)));float wd=.42+.34*max(c.y+.3,0.);float env=exp(-c.x*c.x/(wd*wd))*smoothstep(-.5,.35,c.y)*(1.-smoothstep(.3+ky*1.9,1.3+ky*2.6,c.y));float s=smoothstep(.27,.60,f)*env*k;float lt=sat(.35+(f-n(vec3(c.x*5.-.6,c.y*3.8+.6-ky*7.,t+float(j)))*.24)*1.1);vec3 kc=j==0?mix(vec3(.010,.009,.011),vec3(.085,.075,.075),lt):mix(vec3(.13,.16,.20),vec3(.62,.70,.78),lt);float sa=s*(j==0?.92:.62);col=col*(1.-sa)+kc*sa;a=a+(1.-a)*sa;}}
-// Últimas brasas que caem apagando
-for(int i=0;i<10;i++){float fi=float(i);vec3 rr=h3(vec3(fi,2.,6.));float k=e-.55-rr.x*.35;if(k<0.||k>.9)continue;vec2 p=vec2((rr.y-.5)*1.6+(rr.y-.5)*k*1.4,.5+rr.z*.5+k*.9-1.9*k*k);float d=length(q.xy-p);vec3 kc=mix(vec3(1.6,.55,.08),vec3(.35,.03,.01),ease2(k/.6));col+=kc*exp(-d*d*700.)*(1.-ease2((k-.5)/.4))*1.3+kc*exp(-d*14.)*.12*(1.-ease2(k/.6));}
-`];
-
-// Três garras de sombra rasgam o vento.
-const VEN_F = [``, `
+// Três garras de sombra rasgam o dado. O golpe é o mesmo em todos os conjuntos; muda o que voa do rasgo.
+const FLY = {
+  vidente: `col+=mix(vec3(.55,.75,1.),vec3(1.,.93,.75),step(.6,rr.x))*star(u,.30+.34*rr.z)*(1.-ease2((k-.35)/.5))*tw*.85;`,
+  elixir: `float s=.035+.055*rr.z;vec2 w=vec2(u.x,u.y*.72);float dd=length(w);float g=smoothstep(s,s*.75,dd)*(1.-ease2((k-.5)/.35));col=col*(1.-g)+(vec3(1.,.34,.02)*(.55+.6*smoothstep(s,0.,dd))+vec3(1.5)*smoothstep(s*.35,0.,length(w-vec2(-s,s)*.35)))*g;a=max(a,g);`,
+  mana: `vec3 kc=step(.5,rr.x)>.5?vec3(1.7,.50,.06):vec3(.08,.62,1.7);float dd=length(u);col+=(kc*exp(-dd*dd*420.)*1.6+kc*exp(-dd*11.)*.16)*(1.-ease2((k-.35)/.5))*tw;`,
+  vento: `float s=.05+.06*rr.z;float dd=abs(u.x)*1.9+abs(u.y)*.75;float g=smoothstep(s,s*.6,dd)*(1.-ease2((k-.35)/.5));col+=mix(vec3(.55,.62,.72),vec3(.25,1.,.40),step(.55,rr.x))*g*tw*1.1;a=max(a,g*.5);`,
+};
+const claws = (fx) => [``, `
 vec2 d0=vec2(uEx,uEz);vec2 z=vec2(dot(q.xy,d0),dot(q.xy,vec2(-d0.y,d0.x)));float r=length(q.xy);
-// O vento do dado, que é rasgado
-{float g=win(e,0.,.14,.36,.80);float tear=ease2((e-.36)/.45);float an=atan(q.y,q.x);for(int i=0;i<6;i++){float fi=float(i);float run=sat((fract((an-t*(8.-fi*.8)+fi)/6.28318+fi*.31)-.45)/.55);float R=(1.08+.13*fi)*(1.+(1.-run)*.45)+tear*(.9+.5*n(vec3(an*2.,fi,1.)))*(1.+.3*fi)+(n(vec3(an*3.5,fi,t*2.))-.5)*tear*1.1;float w=.006+.060*run*run*(1.-tear*.6);col+=(i==2||i==5?vec3(1.05,.03,.05):vec3(.58,.68,.82))*smoothstep(w,w*.15,abs(r-R))*run*smoothstep(1.,.95,run)*g*(1.-tear*.5);}}
+${fx === "vento" ? `// O vento do dado, que é rasgado
+{float g=win(e,0.,.14,.36,.80);float tear=ease2((e-.36)/.45);float an=atan(q.y,q.x);for(int i=0;i<6;i++){float fi=float(i);float run=sat((fract((an-t*(8.-fi*.8)+fi)/6.28318+fi*.31)-.45)/.55);float R=(1.08+.13*fi)*(1.+(1.-run)*.45)+tear*(.9+.5*n(vec3(an*2.,fi,1.)))*(1.+.3*fi)+(n(vec3(an*3.5,fi,t*2.))-.5)*tear*1.1;float w=.006+.060*run*run*(1.-tear*.6);col+=(i==2||i==5?vec3(1.05,.03,.05):vec3(.58,.68,.82))*smoothstep(w,w*.15,abs(r-R))*run*smoothstep(1.,.95,run)*g*(1.-tear*.5);}}` : ""}
 for(int i=0;i<3;i++){float fi=float(i)-1.;float k=e-.30-float(i)*.055;if(k<0.)continue;float L=2.65-.30*abs(fi);float hd=mix(-L,L,1.-pow(1.-sat(k/.15),2.6));float y=z.y-fi*.36-z.x*z.x*.10;float tp=sat(1.-abs(z.x)/L);float tail=smoothstep(hd-3.4,hd-.2,z.x);float w=.215*pow(tp,.75)*tail*exp(-max(k-.20,0.)*5.);float on=step(z.x,hd)*exp(-max(k-.24,0.)*4.5);float e1=abs(y)-w;float b=smoothstep(.012,-.012,e1)*step(.003,w)*on;
 col=col*(1.-b)+vec3(.002,.010,.004)*b;a=max(a,b*.96);col+=(vec3(.10,1.,.26)*exp(-max(e1,0.)*30.)*1.05+vec3(.02,.40,.10)*exp(-max(e1,0.)*13.)*.22)*on*smoothstep(0.,.12,tp)*(1.-b);vec2 tq=vec2(z.x-hd,y);col+=vec3(.75,1.,.62)*exp(-length(tq)*15.)*(1.-smoothstep(.10,.17,k))*1.5;}
-// Lascas de vidro e luz
-for(int i=0;i<16;i++){float fi=float(i);vec3 rr=h3(vec3(fi,8.,3.));float k=e-.40-rr.x*.10;if(k<0.||k>.85)continue;vec2 p=d0*(-.3+(1.+2.6*rr.y)*(1.-exp(-k*3.4)))+vec2(-d0.y,d0.x)*((rr.z-.5)*2.6*(.35+k))-vec2(0.,.7*k*k);vec2 u=q.xy-p;float an=fi+k*(6.+rr.x*8.);u=vec2(cos(an)*u.x+sin(an)*u.y,-sin(an)*u.x+cos(an)*u.y);float s=.05+.06*rr.z;float dd=abs(u.x)*1.9+abs(u.y)*.75;float g=smoothstep(s,s*.6,dd)*(1.-ease2((k-.35)/.5));float tw=.35+.65*abs(sin(k*17.+fi));col+=mix(vec3(.55,.62,.72),vec3(.25,1.,.40),step(.55,rr.x))*g*tw*1.1;a=max(a,g*.5);}
+// O que voa do rasgo
+for(int i=0;i<18;i++){float fi=float(i);vec3 rr=h3(vec3(fi,8.,3.));float k=e-.40-rr.x*.10;if(k<0.||k>.85)continue;vec2 p=d0*(-.3+(1.+2.6*rr.y)*(1.-exp(-k*3.4)))+vec2(-d0.y,d0.x)*((rr.z-.5)*2.6*(.35+k))-vec2(0.,.7*k*k);vec2 u=q.xy-p;float an=fi+k*(6.+rr.x*8.);u=vec2(cos(an)*u.x+sin(an)*u.y,-sin(an)*u.x+cos(an)*u.y);float tw=.35+.65*abs(sin(k*17.+fi));${FLY[fx]}}
 {float f=bump(e-.40,.04,8.);col+=vec3(.20,1.,.35)*exp(-r*2.4)*f*.35;}
 `];
 
 const make = ([own, main]) => wrap(COMMON + own, main);
 export const DUAL_CODE = {
   hope: { vidente: make(VID_H), elixir: make(ELI_H), mana: make(MAN_H), vento: make(VEN_H) },
-  fear: { vidente: make(VID_F), elixir: make(ELI_F), mana: make(MAN_F), vento: make(VEN_F) },
+  fear: Object.fromEntries(Object.keys(FLY).map((fx) => [fx, make(claws(fx))])),
 };

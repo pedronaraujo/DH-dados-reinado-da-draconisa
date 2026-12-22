@@ -1,8 +1,7 @@
 // Testes com Esperança e com Medo: efeitos curtos (2 s) em volta do dado de Esperança.
 //   Esperança            Vidente: constelação em órbita   Elixir: um brinde
 //                        Mana: anel de fogo e água        Vento: ciclone e asas de fada
-//   Medo (sobre o dado)  Vidente: eclipse                 Elixir: veneno
-//                        Mana: abafado, vira cinza        Vento: garras
+//   Medo                 três garras de sombra rasgam o dado, em todos os conjuntos
 // No fim tudo volta ao normal: nada fica na mesa.
 
 import { ownMaterial, boostMesh } from "./shader.mjs";
@@ -65,6 +64,8 @@ export function runDuality(kind, die, fear = null) {
     U.uOff.value.set(ox, oy, oz);
     [[1, 0, 0], [0, 1, 0], [0, 0, 1]].forEach((a, i) => U[`uO${i}`].value.copy(toFx(new K.Vec3(...a).applyQuaternion(q))));
   };
+  // Medo: o dado é empurrado pelo golpe, treme, fica com os rasgos e cicatriza.
+  const clawed = (e) => { const k = e - .36, sh = k > 0 ? Math.exp(-k * 5.5) : 0, s = 1 - ease((e - 1.45) / .65); pose(claw[0] * .34 * sh * Math.min(1, Math.max(0, k) * 14) + .05 * sh * Math.sin(k * 60), claw[1] * .34 * sh * Math.min(1, Math.max(0, k) * 14), 0, .28 * sh * Math.sin(k * 21)); crit.curse.value.set(e > .30 ? s : 0, clamp01((e - .30) / .30), -claw[0], -claw[1]); light(.08, .9, .24, .14 * sh); };
   const MOVES = {
     hope: {
       vidente: (e) => { const l = win(e, .05, .5, 1.45, 2.1); pose(0, .10 * l, .28 * l, .10 * Math.sin(e * 4.2) * l, 0); light(.12, .22, 1, .10 * l + .5 * (e > 1.74 ? Math.exp(-(e - 1.74) * 7) : 0)); },
@@ -72,12 +73,7 @@ export function runDuality(kind, die, fear = null) {
       mana: (e) => { const s = win(e, .1, .5, 1.0, 1.25), j = e > 1.18 ? Math.exp(-(e - 1.18) * 7) : 0; pose(.03 * s * Math.sin(e * 50), .03 * s * Math.cos(e * 43), .22 * s + .30 * j, 0, 0); light(.62, .38, 1, .16 * s + .75 * j); },
       vento: (e) => { const l = win(e, .02, .55, 1.45, 2.05); pose(.05 * Math.sin(e * 9) * l, .22 * l + .05 * Math.sin(e * 11) * l, 1.15 * l, 2 * Math.PI * ease(e / 1.05), 0); light(.55, .30, .25, .16 * l); },
     },
-    fear: {
-      vidente: (e) => { const s = win(e, .1, .5, 1.45, 2.0); pose(0, 0, 0); crit.curse.value.set(s, 1, ...dir); light(.05, .8, .22, .05 * s); },
-      elixir: (e) => { const s = 1 - ease((e - 1.60) / .55), pr = clamp01((e - .34) / .75), q = win(e, .4, .7, 1.2, 1.7); pose(.035 * q * Math.sin(e * 47), .035 * q * Math.sin(e * 39 + 1), 0, .05 * q * Math.sin(e * 19)); crit.curse.value.set(s, pr, ...dir); light(.10, .8, .12, .07 * win(e, .3, .8, 1.4, 2.1)); },
-      mana: (e) => { const s = 1 - ease((e - 1.62) / .55), q = win(e, .1, .3, .5, .62), dn = e > .6 ? Math.exp(-(e - .6) * 6) : 0; pose(.05 * q * Math.sin(e * 55), .05 * q * Math.sin(e * 47 + 1), -.12 * dn); crit.curse.value.set(s, clamp01((e - .32) / .55), ...dir); light(.7, .35, .3, .14 * win(e, 0, .12, .3, .55)); },
-      vento: (e) => { const k = e - .36, sh = k > 0 ? Math.exp(-k * 5.5) : 0, s = 1 - ease((e - 1.45) / .65); pose(claw[0] * .34 * sh * Math.min(1, Math.max(0, k) * 14) + .05 * sh * Math.sin(k * 60), claw[1] * .34 * sh * Math.min(1, Math.max(0, k) * 14), 0, .28 * sh * Math.sin(k * 21)); crit.curse.value.set(e > .30 ? s : 0, clamp01((e - .30) / .30), -claw[0], -claw[1]); light(.08, .9, .24, .14 * sh); },
-    },
+    fear: { vidente: clawed, elixir: clawed, mana: clawed, vento: clawed },
   };
   const tick = () => {
     if (finished) return;

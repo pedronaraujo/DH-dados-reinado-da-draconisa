@@ -71,34 +71,18 @@ vec3 drcOrig = transformed;
 const LIBS = { vidente: "videnteLib", elixir: "elixirLib", vento: "ventoLib", draconisa: "draconisaLib" };
 
 /**
- * Como cada conjunto reage quando o Medo vence: cor do vidro (drcCurse) e dos números (drcCurseLab).
- * q = posição na tela, em raios do dado; m devolve o quanto o ponto foi tomado.
+ * Quando o Medo vence: três rasgos de garra que brilham em verde e cicatrizam.
+ * q = posição na tela, em raios do dado.
  */
-const CURSES = {
-  nada: `vec3 drcCurse(vec3 c, vec2 q, vec3 P, out float m) { m = 0.0; return c; } vec3 drcCurseLab(vec3 l, float m) { return l; }`,
-  // As estrelas se apagam: resta um vidro quase preto.
-  vidente: `vec3 drcCurse(vec3 c, vec2 q, vec3 P, out float m) { m = uDrcCurse.x; return c * mix(vec3(1.0), vec3(0.03, 0.05, 0.10), m); }
-vec3 drcCurseLab(vec3 l, float m) { return l * (1.0 - 0.8 * m); }`,
-  // O verde entra pelo lado do Medo e azeda a seiva.
-  elixir: `vec3 drcCurse(vec3 c, vec2 q, vec3 P, out float m) {
-  float fr = uDrcCurse.y * 3.4 - 1.7 + dot(q, uDrcCurse.zw) + (fbm2(P * 2.6 + vec3(0.0, uDrcTime * 0.5, 0.0)) - 0.5) * 1.5; m = smoothstep(-0.10, 0.22, fr) * uDrcCurse.x;
-  float l = dot(c, vec3(0.45, 0.45, 0.1)); float sw = fbm2(P * 3.0 + vec3(uDrcTime * 0.4, uDrcTime * 0.9, 0.0));
-  vec3 tox = mix(vec3(0.004, 0.030, 0.012), vec3(0.03, 0.62, 0.06), smoothstep(0.42, 0.78, sw)) * (0.14 + l * 1.05) + vec3(0.40, 0.80, 0.05) * pow(l, 2.5) * 0.45;
-  return mix(c, tox, m) + vec3(0.25, 1.0, 0.18) * exp(-abs(fr) * 9.0) * uDrcCurse.x * 0.8; }
-vec3 drcCurseLab(vec3 l, float m) { return mix(l, vec3(0.10, 0.34, 0.10) * dot(l, vec3(0.4)), m * 0.75); }`,
-  // Sem magia: o dado vira cinza, com uma ou outra brasa teimosa.
-  mana: `vec3 drcCurse(vec3 c, vec2 q, vec3 P, out float m) {
-  float nn = fbm2(P * 2.8); m = smoothstep(nn - 0.10, nn + 0.16, uDrcCurse.y * 1.25) * uDrcCurse.x; float l = dot(c, vec3(0.3, 0.5, 0.2));
-  vec3 ash = vec3(0.055, 0.060, 0.068) * (0.35 + 1.3 * n(P * 7.0)) + vec3(l) * 0.16 * vec3(0.9, 0.96, 1.05); float em = smoothstep(0.66, 0.80, n(P * 5.0 + 3.0)) * (0.5 + 0.5 * sin(uDrcTime * 5.0 + P.x * 9.0));
-  return mix(c, ash + vec3(0.55, 0.09, 0.01) * em * 0.5, m) + vec3(1.0, 0.5, 0.2) * exp(-abs(uDrcCurse.y * 1.25 - nn) * 26.0) * uDrcCurse.x * step(uDrcCurse.y, 0.98) * 0.5; }
-vec3 drcCurseLab(vec3 l, float m) { return mix(l, vec3(0.16, 0.17, 0.19) * (0.5 + dot(l, vec3(0.33))), m * 0.8); }`,
-  // Três rasgos de garra que brilham em verde e cicatrizam.
-  vento: `vec3 drcCurse(vec3 c, vec2 q, vec3 P, out float m) {
+const CLAWS = `vec3 drcCurse(vec3 c, vec2 q, vec3 P, out float m) {
   vec2 d = -uDrcCurse.zw; vec2 z = vec2(dot(q, d), dot(q, vec2(-d.y, d.x))); float g = 0.0, k = 0.0;
   for (int i = 0; i < 3; i++) { float fi = float(i) - 1.0; float y = z.y - fi * 0.36 - z.x * z.x * 0.10 + (n(vec3(z.x * 5.0, fi * 7.0, 1.0)) - 0.5) * 0.05; float hd = uDrcCurse.y * 3.6 - 1.2 - (fi + 1.0) * 0.45; float on = smoothstep(hd, hd - 0.12, z.x);
     float w = 0.095 * max(0.0, 1.0 - z.x * z.x * 1.15) * on; g = max(g, smoothstep(w, w * 0.35, abs(y)) * step(0.004, w)); k = max(k, exp(-max(abs(y) - w, 0.0) * 30.0) * on * smoothstep(1.0, 0.5, abs(z.x))); }
   m = 0.0; vec3 o = c * (1.0 - 0.45 * uDrcCurse.x); return mix(o, vec3(0.002, 0.012, 0.004) + vec3(0.02, 0.30, 0.06) * n(P * 14.0), g * uDrcCurse.x) + vec3(0.06, 0.95, 0.20) * k * (1.0 - g * 0.8) * uDrcCurse.x * 0.85; }
-vec3 drcCurseLab(vec3 l, float m) { return l; }`,
+vec3 drcCurseLab(vec3 l, float m) { return l; }`;
+const CURSES = {
+  nada: `vec3 drcCurse(vec3 c, vec2 q, vec3 P, out float m) { m = 0.0; return c; } vec3 drcCurseLab(vec3 l, float m) { return l; }`,
+  vidente: CLAWS, elixir: CLAWS, mana: CLAWS, vento: CLAWS,
 };
 
 function fragPars(fx) {

@@ -5,6 +5,7 @@ import { prepareMaterial, injectShader, onSpawn, boostMesh } from "./shader.mjs"
 import { DiceAssignmentApp, applyKit, removeKit } from "./app.mjs";
 import { runCritical, clearCriticals, SOUND_DELAY } from "./crit.mjs";
 import { playDragonShadow } from "./shadow.mjs";
+import { runDuality, hasDuality } from "./duality.mjs";
 
 /** Pasta em que o módulo é servido (funciona qualquer que seja o nome da pasta). */
 const ROOT_URL = new URL("../", import.meta.url);
@@ -119,8 +120,8 @@ function registerSfx(dice3d, DiceSFX) {
         const isFear = m.material.userData.system === FEAR_SYSTEM;
         if (roll.isCritical || (isFear ? !roll.withFear : !roll.withHope)) return false;
       }
-      boostMesh(m);
-      playSound(fx === "draconisa" ? "medo" : fx);
+      if (fx === "draconisa") fearWins(m, dualityMeshes().find((o) => HOPE_SYSTEMS.has(o.material.userData.system) && o.material.userData.system !== FEAR_SYSTEM));
+      else hopeWins(m);
     }
   }
   class DrcCritical extends DiceSFX {
@@ -162,8 +163,8 @@ function criticalPair(mesh) {
 }
 
 // ---------------------------------------------------------------------------
-// Efeito da dualidade: o dado vencedor brilha no tema do conjunto; se vencer o
-// Medo, o Olhar da Draconisa dilata a pupila, acende e solta uma baforada.
+// Efeito da dualidade: com Esperança, o dado faz o efeito do conjunto; com Medo,
+// o Olhar da Draconisa acende e as garras rasgam o dado de Esperança.
 // Roda em todos os clientes que veem a rolagem.
 
 const HOPE_SYSTEMS = new Set(Object.values(KITS).map((k) => k.hope).filter(Boolean));
@@ -212,12 +213,25 @@ function highlightDuality(roll) {
   // Com Esperança brilha o dado de Esperança; com Medo, o de Medo.
   if (roll.withHope) {
     const m = pick((s) => HOPE_SYSTEMS.has(s) && s !== FEAR_SYSTEM, hopeV);
-    if (m) { boostMesh(m); playSound(m.material.userData.drcFx); }
+    if (m) hopeWins(m);
   }
   if (roll.withFear) {
     const m = pick((s) => s === FEAR_SYSTEM, fearV);
-    if (m) { boostMesh(m); playSound("medo"); }
+    if (m) fearWins(m, pick((s) => HOPE_SYSTEMS.has(s) && s !== FEAR_SYSTEM, hopeV));
   }
+}
+
+/** Com Esperança: o dado faz o efeito do conjunto. */
+function hopeWins(hope) {
+  const fx = hope.material.userData.drcFx;
+  if (hope.shape === "d12" && hasDuality("hope", fx)) runDuality("hope", hope); else boostMesh(hope);
+  playSound(fx);
+}
+/** Com Medo: o olho da Draconisa se abre e as garras rasgam o dado de Esperança (se for de um dos conjuntos). */
+function fearWins(fear, hope) {
+  boostMesh(fear);
+  if (hope && hope !== fear && hasDuality("fear", hope.material.userData.drcFx)) runDuality("fear", hope, fear);
+  playSound("medo");
 }
 
 /** O golpe só acerta depois da preparação: o som espera para cair junto com ele. */
@@ -256,7 +270,7 @@ function screenSpot(mesh) {
   } catch { return null; }
 }
 function dragonCritical(mesh) {
-  if (mesh) boostMesh(mesh);
+  if (mesh) boostMesh(mesh, 3);
   playDragonShadow(MODULE_ROOT, screenSpot(mesh));
   playSound("d20_draconisa");
 }
@@ -282,4 +296,4 @@ Hooks.on("diceSoNiceRollComplete", (messageId) => {
   if (roll) highlightDuality(roll);
 });
 
-export const _test = { highlightDuality, dualityMeshes, meshValue, runCritical };
+export const _test = { highlightDuality, dualityMeshes, meshValue, runCritical, runDuality };
