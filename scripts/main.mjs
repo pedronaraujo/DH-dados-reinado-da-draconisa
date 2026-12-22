@@ -241,9 +241,23 @@ Hooks.on("diceSoNiceRollStart", () => clearCriticals());
 function isDraconisaD20(m) {
   return m?.isMesh && m.shape === "d20" && m.material?.userData?.system === FEAR_SYSTEM;
 }
+/** Lugar do dado na tela, em alturas de tela a partir do centro (o fogo se abre em volta dele). */
+function screenSpot(mesh) {
+  const camera = game.dice3d?.box?.diceScene?.camera, rect = game.dice3d?.box?.renderer?.domElement?.getBoundingClientRect?.();
+  if (!mesh?.getWorldPosition || !camera) return null;
+  try {
+    const W = rect?.width || window.innerWidth, H = rect?.height || window.innerHeight, L = rect?.left ?? 0, T = rect?.top ?? 0;
+    const c = mesh.getWorldPosition(mesh.position.clone()), R = (mesh.geometry.boundingSphere?.radius ?? 0.03) * mesh.getWorldScale(mesh.position.clone()).x;
+    const right = mesh.position.clone().set(1, 0, 0).applyQuaternion(camera.getWorldQuaternion(mesh.quaternion.clone()));
+    const e = c.clone().addScaledVector(right, R).project(camera); c.project(camera);
+    const at = (p) => [(L + (p.x * .5 + .5) * W - window.innerWidth / 2) / window.innerHeight, (window.innerHeight / 2 - (T + (.5 - p.y * .5) * H)) / window.innerHeight];
+    const [x, y] = at(c), [x2, y2] = at(e), r = Math.hypot(x2 - x, y2 - y);
+    return [x, y, r].every(Number.isFinite) ? { x, y, r } : null;
+  } catch { return null; }
+}
 function dragonCritical(mesh) {
   if (mesh) boostMesh(mesh);
-  playDragonShadow(MODULE_ROOT);
+  playDragonShadow(MODULE_ROOT, screenSpot(mesh));
   playSound("d20_draconisa");
 }
 function naturalTwentyMesh() {
