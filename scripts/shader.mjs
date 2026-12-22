@@ -70,13 +70,28 @@ vec3 drcOrig = transformed;
 /** Efeitos que têm funções próprias além da base comum. */
 const LIBS = { vidente: "videnteLib", elixir: "elixirLib", vento: "ventoLib", draconisa: "draconisaLib" };
 
+/**
+ * Quando o Medo vence: três rasgos de garra que brilham em verde e cicatrizam.
+ * q = posição na tela, em raios do dado.
+ */
+const CLAWS = `vec3 drcCurse(vec3 c, vec2 q, vec3 P, out float m) {
+  vec2 d = -uDrcCurse.zw; vec2 z = vec2(dot(q, d), dot(q, vec2(-d.y, d.x))); float g = 0.0, k = 0.0;
+  for (int i = 0; i < 3; i++) { float fi = float(i) - 1.0; float y = z.y - fi * 0.36 - z.x * z.x * 0.10 + (n(vec3(z.x * 5.0, fi * 7.0, 1.0)) - 0.5) * 0.05; float hd = uDrcCurse.y * 3.6 - 1.2 - (fi + 1.0) * 0.45; float on = smoothstep(hd, hd - 0.12, z.x);
+    float w = 0.095 * max(0.0, 1.0 - z.x * z.x * 1.15) * on; g = max(g, smoothstep(w, w * 0.35, abs(y)) * step(0.004, w)); k = max(k, exp(-max(abs(y) - w, 0.0) * 30.0) * on * smoothstep(1.0, 0.5, abs(z.x))); }
+  m = 0.0; vec3 o = c * (1.0 - 0.45 * uDrcCurse.x); return mix(o, vec3(0.002, 0.012, 0.004) + vec3(0.02, 0.30, 0.06) * n(P * 14.0), g * uDrcCurse.x) + vec3(0.06, 0.95, 0.20) * k * (1.0 - g * 0.8) * uDrcCurse.x * 0.85; }
+vec3 drcCurseLab(vec3 l, float m) { return l; }`;
+const CURSES = {
+  nada: `vec3 drcCurse(vec3 c, vec2 q, vec3 P, out float m) { m = 0.0; return c; } vec3 drcCurseLab(vec3 l, float m) { return l; }`,
+  vidente: CLAWS, elixir: CLAWS, mana: CLAWS, vento: CLAWS,
+};
+
 function fragPars(fx) {
   let s = `
 uniform float uDrcTime; uniform float uDrcSpawn; uniform float uDrcBoostT; uniform vec3 uDrcSparkle; uniform float uDrcLin;
 uniform vec4 uDrcPl[20]; uniform float uDrcNp; uniform vec4 uDrcLab;
 varying vec3 drcP; varying vec3 drcC; varying vec3 drcU; varying vec3 drcNo; varying mat3 drcM;
 uniform vec4 uDrcClip; uniform float uDrcMelt; uniform float uDrcCoat; uniform float uDrcHard; uniform float uDrcNoEye; uniform float uDrcLabFade; uniform float uDrcDissolve; uniform float uDrcFadeOut;
-uniform vec4 uDrcDir; uniform float uDrcHold; uniform float uDrcHeat; uniform vec4 uDrcDrink;
+uniform vec4 uDrcDir; uniform float uDrcHold; uniform float uDrcHeat; uniform vec4 uDrcDrink; uniform vec4 uDrcCurse; uniform float uDrcLong;
 float drunk; float t; float amp; float boost; float melt; float coat; float hard; float noeye;
 `;
   let own = GLSL[LIBS[fx]] ?? "";
@@ -90,6 +105,7 @@ uniform float CO[${c.edges.length}]; uniform float CPO[${c.pts.length}];
 `;
   }
   return s + GLSL.lib + own + (fx === "draconisa" ? GLSL.draconisaDrink + GLSL.draconisaCut : "vec4 drcSection(vec3 X, vec3 D, vec3 N) { return vec4(0.05, 0.05, 0.06, 1.0) + vec4(envO(reflect(D, N)) * 0.1, 0.0); }") + `
+${CURSES[fx] ?? CURSES.nada}
 vec4 drcFx(vec3 P, vec3 D, vec3 C, vec3 U, vec3 N, vec3 W) {
 vec3 col = vec3(0.0);
 ${GLSL[fx]}
@@ -140,7 +156,7 @@ const FRAG_END = `
   if (uDrcDissolve > 0.0) { drcDn = n(drcP * 5.0) * 0.7 + n(drcP * 13.0) * 0.3; if (uDrcDir.w > 0.0) drcDn = mix(drcDn, 0.5 + 0.55 * dot(drcP, uDrcDir.xyz), uDrcDir.w); if (drcDn < uDrcDissolve) discard; }
   amp = max(0.0, 1.0 - (uDrcTime - uDrcSpawn) / 3.0) * 0.9 + 0.12;
   float drcBt = uDrcTime - uDrcBoostT;
-  boost = (drcBt > 0.0 && drcBt < 4.0) ? smoothstep(0.0, 0.35, drcBt) * (1.0 - smoothstep(2.4, 3.8, drcBt)) : 0.0;
+  boost = (drcBt > 0.0 && drcBt < 2.4 * uDrcLong) ? smoothstep(0.0, 0.25, drcBt) * (1.0 - smoothstep(1.35 * uDrcLong, 2.15 * uDrcLong, drcBt)) : 0.0;
   vec3 drcD = normalize(drcP - drcC), drcN = normalize(drcNo);
   if (dot(drcN, drcD) > 0.0) drcN = -drcN;
   vec3 drcW = normalize(vec3(drcM[0].y, drcM[1].y, drcM[2].y));
@@ -150,6 +166,12 @@ const FRAG_END = `
 
   // Contraste: escurece as sombras para as cores ficarem profundas.
   drcE.rgb = max(drcE.rgb, vec3(0.0)); drcE.rgb *= drcE.rgb / (drcE.rgb + 0.045);
+
+  // Efeito do Medo sobre o dado de Esperança (x = força, y = avanço, zw = direção do dado de Medo na tela).
+  vec3 drcRy = normalize(drcU - normalize(drcC) * dot(drcU, normalize(drcC))), drcRx = cross(drcRy, normalize(drcC));
+  vec2 drcQ = vec2(dot(drcP, drcRx), dot(drcP, drcRy));
+  float drcCm = 0.0;
+  if (uDrcCurse.x > 0.0 && !drcCap) drcE.rgb = drcCurse(drcE.rgb, drcQ, drcP, drcCm);
 
   gloss = 1.0;
   // Números em relevo, iluminados pelo mesmo ambiente do dado.
@@ -163,6 +185,7 @@ const FRAG_END = `
   drcL = drcL * (mix(drcDf, drcDf * 0.75, uDrcLab.x) + uDrcLab.y) + mix(vec3(0.04), drcL * 1.1, uDrcLab.x) * drcRf;
   drcL += uDrcSparkle * stars(drcP, 60.0, 0.6, 8.0) * step(0.5, drcA) * 1.3;
   drcL *= 1.0 + boost * 0.6;
+  if (drcCm > 0.0) drcL = drcCurseLab(drcL, drcCm);
   if (!drcCap) drcE.rgb *= 1.0 - drcHalo * uDrcLab.z * (1.0 - uDrcLabFade);
   // Borda em brasa do corte.
   if (uDrcHeat > 0.0 && !drcCap) drcE.rgb += (vec3(1.6, 1.4, 1.4) * exp(-abs(dot(drcP, uDrcClip.xyz)) * 60.0) + vec3(1.3, 0.05, 0.05) * exp(-abs(dot(drcP, uDrcClip.xyz)) * 11.0)) * uDrcHeat;
@@ -261,7 +284,7 @@ function bindUniforms(U, material) {
   U.uDrcClip = ud.drcCrit.clip; U.uDrcMelt = ud.drcCrit.melt; U.uDrcCoat = ud.drcCrit.coat;
   U.uDrcHard = ud.drcCrit.hard; U.uDrcNoEye = ud.drcCrit.noEye; U.uDrcLabFade = ud.drcCrit.labFade;
   U.uDrcDissolve = ud.drcCrit.dissolve;
-  U.uDrcFadeOut = ud.drcCrit.fadeOut; U.uDrcDir = ud.drcCrit.dir; U.uDrcHold = ud.drcCrit.hold; U.uDrcHeat = ud.drcCrit.heat; U.uDrcDrink = ud.drcCrit.drink;
+  U.uDrcFadeOut = ud.drcCrit.fadeOut; U.uDrcDir = ud.drcCrit.dir; U.uDrcHold = ud.drcCrit.hold; U.uDrcHeat = ud.drcCrit.heat; U.uDrcDrink = ud.drcCrit.drink; U.uDrcCurse = ud.drcCrit.curse; U.uDrcLong = ud.drcCrit.long;
   U.uDrcSparkle = { value: V(...FX_STYLE[fx].sparkle) };
   U.uDrcPl = planesOf(ud); U.uDrcNp = ud.drcNp;
   U.uDrcLab = { value: V4(...FX_STYLE[fx].label) };
@@ -293,6 +316,7 @@ export function newCrit() {
     clip: { value: V4(0, 0, 0, 0) }, melt: { value: 0 }, coat: { value: 0 },
     hard: { value: 0 }, noEye: { value: 0 }, labFade: { value: 0 }, dissolve: { value: 0 }, fadeOut: { value: 0 },
     dir: { value: V4(0, 0, 0, 0) }, hold: { value: 0 }, heat: { value: 0 },
+    curse: { value: V4(0, 0, 0, 0) }, long: { value: 1 },   // efeito do Medo; duração do brilho
     drink: { value: V4(0, 0, 0, 0) },          // cheio, bêbado, balanço, boia do olho
   };
 }
@@ -318,7 +342,9 @@ export function ownMaterial(mesh) {
   return mesh.material;
 }
 
-export function boostMesh(mesh) {
+export function boostMesh(mesh, long = 1) {
   const m = ownMaterial(mesh);
-  if (m) m.userData.drcBoost.value = game.dice3d.uniforms.time.value;
+  if (!m) return;
+  m.userData.drcBoost.value = game.dice3d.uniforms.time.value;
+  m.userData.drcCrit.long.value = long;
 }

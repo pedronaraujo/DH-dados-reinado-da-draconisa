@@ -11,7 +11,7 @@ import { GLSL } from "./glsl.mjs";
 export const VS_FX = `uniform vec3 fx0,fx1,fx2,fo;uniform float fR;varying vec3 vQ;
 void main(){vec4 w=modelMatrix*vec4(position,1.);vec3 d=(w.xyz-fo)/fR;vQ=vec3(dot(d,fx0),dot(d,fx1),dot(d,fx2));gl_Position=projectionMatrix*viewMatrix*w;}`;
 
-const HEAD = `uniform float t,e,D;uniform vec3 fx0,fx1,fx2,uCam,uW,uO0,uO1,uO2,uUp,uMid,uHalf;uniform float uEx,uEz;uniform vec4 uDrcPl[20];uniform float uDrcNp;varying vec3 vQ;
+const HEAD = `uniform vec3 uOff;uniform vec2 uDir;uniform float t,e,D;uniform vec3 fx0,fx1,fx2,uCam,uW,uO0,uO1,uO2,uUp,uMid,uHalf;uniform float uEx,uEz;uniform vec4 uDrcPl[20];uniform float uDrcNp;varying vec3 vQ;
 mat3 drcM;const float boost=0.,drunk=0.;
 ${GLSL.lib}
 float smin(float a,float b,float k){float q=max(k-abs(a-b),0.)/k;return min(a,b)-q*q*k*.25;}
@@ -25,7 +25,7 @@ float bump(float x,float a,float b){return sat(x/a)*exp(-max(x-a,0.)*b)*step(0.,
 `;
 // Saída pré-multiplicada: col = luz, a = o quanto cobre. O alfa nunca fica abaixo do brilho,
 // para o efeito não escurecer nem estourar a tela transparente do Dice So Nice.
-const wrap = (own, main) => `${HEAD}${own}
+export const wrap = (own, main) => `${HEAD}${own}
 void main(){drcM=mat3(fx0,fx1,fx2);vec3 q=vQ,rd=normalize(vQ-uCam);vec3 col=vec3(0.);float a=0.;
 ${main}
 col=max(col,vec3(0.));col=mix(col,.65+.35*(1.-exp(-(col-.65)/.35)),step(.65,col));
@@ -167,6 +167,16 @@ float yy=abs(q.y)-3.1*(1.-exp(-k*2.1));float ww=(n(vec3(q.x*1.6,k*2.,sign(q.y)))
 {float k=e-1.25;if(k>0.&&k<3.){for(int i=0;i<5;i++){float fi=float(i);float yc=(h(vec3(fi,2.,3.))-.5)*4.6;float cy=yc+.42*sin(q.x*.8+fi*2.+k*1.6);float run=fract((q.x+5.)/11.-k*(.75+.2*fi)+fi*.31);float w=.01+.055*run;
 col+=(i==1||i==4?vec3(.95,.02,.045):vec3(.50,.60,.75))*smoothstep(w,w*.15,abs(q.y-cy))*run*run*smoothstep(1.,.96,run)*(1.-ease2((k-.8)/2.))*smoothstep(5.,2.5,abs(q.x))*.75;}}}
 `;
+
+/** Trechos reaproveitados pelos efeitos de Esperança e Medo. */
+export const PARTS = {
+  bubble: `// Bolha de sabão dourada
+vec4 bubble(vec2 z,float r){float d=length(z)/r;if(d>1.)return vec4(0.);float rim=pow(d,5.);float nz=sqrt(1.-d*d);vec3 film=mix(vec3(1.,.62,.16),rainbow(d*1.3+z.y/r*.35+t*.15),.45);vec3 c=film*rim*.85+vec3(1.,.55,.10)*.05;
+c+=vec3(2.2)*smoothstep(.20,.05,length(z/r-vec2(-.42,.44)))+vec3(.9,.8,.6)*smoothstep(.13,.02,length(z/r-vec2(.44,-.46)));return vec4(c,.10+.35*rim)*smoothstep(1.,.93,d);}
+`,
+  flame: `vec3 flame(float x){return vec3(1.7,.13,.004)*x+vec3(1.6,.55,.03)*x*x*1.2+vec3(1.5,1.2,.6)*pow(x,5.)*1.6;}
+`,
+};
 
 export const FX_CODE = {
   vidente: wrap(VID_OWN, VID), elixir: wrap(ELI_OWN, ELI), mana: wrap(MAN_OWN, MAN), vento: wrap(VEN_OWN, VEN),

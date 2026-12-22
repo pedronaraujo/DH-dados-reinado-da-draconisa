@@ -17,4 +17,5 @@
 .drc-dice-app .drc-user small { opacity: 0.65; }
 .drc-dice-app tr:not(.online) .drc-user { opacity: 0.6; }
 .drc-dice-app select { width: 100%; }
-.drc-dice-app .drc-remove { width: 2rem; }
+.drc-dice-app .drc-users td:last-child { white-space: nowrap; width: 1%; }
+.drc-dice-app .drc-users .drc-remove, .drc-dice-app .drc-users .drc-reapply { display: inline-flex; align-items: center; justify-content: center; width: 2rem; }
