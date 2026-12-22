@@ -34,7 +34,7 @@ export const SYSTEMS = [
   { id: "drc-vento-esperanca", name: "Corte de Vento · Esperança", fx: "vento", labels: "vento",
     special: { d12: { 12: "espadas" } } },
   { id: "drc-draconisa", name: "Olhar da Draconisa", fx: "draconisa", labels: "draconisa",
-    special: { d12: { 12: "lua-dragao" }, d20: { 20: "lua-dragao" } } },
+    special: { d12: { 12: "lua-dragao" }, d20: { 20: "lua-dragao-d20" } } },
 ];
 
 /**

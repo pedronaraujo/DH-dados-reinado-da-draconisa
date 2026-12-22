@@ -13,6 +13,13 @@ const MODULE_ROOT = ROOT_URL.origin === window.location.origin
   : ROOT_URL.href;
 export const COLORSET = "drc-transparente";
 
+/**
+ * Pasta dos números de cada dado. d4, d10, d100 e d20 têm versões próprias, ajustadas à face real:
+ * no d4 o Dice So Nice desenha a imagem com 60/largura da célula, então imagens MAIORES saem MENORES
+ * (por isso 320 px, com o algarismo ocupando quase tudo); nos outros o número vai no centro da face.
+ */
+const LABEL_FOLDER = { d4: "d4", d10: "d10", d100: "d10", d20: "d20" };
+const labelFolder = (sys, type) => (LABEL_FOLDER[type] ? `${sys.labels}/${LABEL_FOLDER[type]}` : sys.labels);
 const labelPath = (folder, name) => `${MODULE_ROOT}assets/labels/${folder}/${name}.webp`;
 
 Hooks.once("init", () => {
@@ -86,8 +93,7 @@ export async function registerDice(dice3d) {
         type,
         system: sys.id,
         colorset: COLORSET,
-        // No d4 cada face mostra três números pequenos: usa versões ampliadas.
-        labels: faces.map((f) => labelPath(type === "d4" && !special[f] ? `${sys.labels}/d4` : sys.labels, special[f] ?? f)),
+        labels: faces.map((f) => labelPath(special[f] ? sys.labels : labelFolder(sys, type), special[f] ?? f)),
       });
     }
   }
